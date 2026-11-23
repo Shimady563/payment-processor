@@ -9,12 +9,14 @@ import java.util.Set;
 
 @Slf4j
 public class Validator {
+    private static final jakarta.validation.Validator VALIDATOR = Validation
+            .buildDefaultValidatorFactory()
+            .getValidator();
+
     private final jakarta.validation.Validator validator;
 
     public Validator() {
-        this.validator = Validation
-                .buildDefaultValidatorFactory()
-                .getValidator();
+        this.validator = VALIDATOR;
     }
 
     public <T> void validate(T object) {

@@ -2,7 +2,7 @@ package com.shimady.kafka.common.consumer;
 
 import java.util.List;
 
-public interface MessageProcessingIntegrationService<T> {
+public interface MessageProcessingIntegrationService<T extends InputMessage> {
 
     void process(T object);
 

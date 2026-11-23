@@ -1,23 +1,27 @@
 package com.shimady.kafka.common.config;
 
+import com.shimady.kafka.common.consumer.DifferentMessageIdException;
+import com.shimady.kafka.common.consumer.InputMessage;
 import com.shimady.kafka.common.consumer.KafkaMessageListener;
 import com.shimady.kafka.common.consumer.LoggingConsumerRecordRecoverer;
+import com.shimady.kafka.common.serialization.SerializationException;
+import jakarta.validation.ConstraintViolationException;
 import lombok.experimental.UtilityClass;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.kafka.core.*;
 import org.springframework.kafka.listener.*;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 import org.springframework.util.backoff.BackOff;
-import tools.jackson.databind.deser.jdk.StringDeserializer;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @UtilityClass
 public class KafkaConfigUtil {
-    private static final String MAX_RETRY_ATTEMPTS_PROPERTY = "retry.max.attempts";
 
     public static ProducerFactory<String, String> createProducerFactory(
             String bootstrapServers,
@@ -27,7 +31,7 @@ public class KafkaConfigUtil {
         return new DefaultKafkaProducerFactory<>(config);
     }
 
-    public static <T> ConcurrentMessageListenerContainer<String, String> createListenerContainer(
+    public static <T extends InputMessage> ConcurrentMessageListenerContainer<String, String> createListenerContainer(
             String bootstrapServers,
             ConsumerProperties properties,
             KafkaMessageListener<T> messageListener
@@ -38,17 +42,16 @@ public class KafkaConfigUtil {
         ContainerProperties containerProperties = new ContainerProperties(properties.getTopic());
         containerProperties.setGroupId(properties.getGroupId());
         containerProperties.setAckMode(ContainerProperties.AckMode.MANUAL);
-        ConcurrentMessageListenerContainer<String, String> container = new ConcurrentMessageListenerContainer<>(
+        return createListenerContainer(
+                properties,
                 consumerFactory,
-                containerProperties
+                containerProperties,
+                messageListener,
+                createErrorHandler(properties, new LoggingConsumerRecordRecoverer())
         );
-        container.setupMessageListener(messageListener);
-        container.setConcurrency(properties.getConcurrency());
-        container.setCommonErrorHandler(createErrorHandler(properties, new LoggingConsumerRecordRecoverer()));
-        return container;
     }
 
-    public static <T> ConcurrentMessageListenerContainer<String, String> createRecoveringListenerContainer(
+    public static <T extends InputMessage> ConcurrentMessageListenerContainer<String, String> createRecoveringListenerContainer(
             String bootstrapServers,
             ConsumerProperties consumerProperties,
             ProducerProperties producerProperties,
@@ -60,13 +63,11 @@ public class KafkaConfigUtil {
         ContainerProperties containerProperties = new ContainerProperties(consumerProperties.getTopic());
         containerProperties.setGroupId(consumerProperties.getGroupId());
         containerProperties.setAckMode(ContainerProperties.AckMode.MANUAL);
-        ConcurrentMessageListenerContainer<String, String> container = new ConcurrentMessageListenerContainer<>(
+        return createListenerContainer(
+                consumerProperties,
                 consumerFactory,
-                containerProperties
-        );
-        container.setupMessageListener(messageListener);
-        container.setConcurrency(consumerProperties.getConcurrency());
-        container.setCommonErrorHandler(
+                containerProperties,
+                messageListener,
                 createErrorHandler(
                         consumerProperties,
                         createRecoverer(
@@ -75,6 +76,22 @@ public class KafkaConfigUtil {
                                 producerProperties)
                 )
         );
+    }
+
+    public static <T extends InputMessage> ConcurrentMessageListenerContainer<String, String> createListenerContainer(
+            ConsumerProperties consumerProperties,
+            ConsumerFactory<String, String> consumerFactory,
+            ContainerProperties containerProperties,
+            KafkaMessageListener<T> messageListener,
+            CommonErrorHandler errorHandler
+    ) {
+        ConcurrentMessageListenerContainer<String, String> container = new ConcurrentMessageListenerContainer<>(
+                consumerFactory,
+                containerProperties
+        );
+        container.setupMessageListener(messageListener);
+        container.setConcurrency(consumerProperties.getConcurrency());
+        container.setCommonErrorHandler(errorHandler);
         return container;
     }
 
@@ -82,9 +99,15 @@ public class KafkaConfigUtil {
             ConsumerProperties consumerProperties,
             ConsumerRecordRecoverer recoverer
     ) {
-        int maxRetryAttempts = Integer.parseInt(consumerProperties.getProperties().get(MAX_RETRY_ATTEMPTS_PROPERTY));
+        int maxRetryAttempts = consumerProperties.getMaxRetryAttempts();
         BackOff backOff = new ExponentialBackOffWithMaxRetries(maxRetryAttempts);
-        return new DefaultErrorHandler(recoverer, backOff);
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
+        errorHandler.addNotRetryableExceptions(
+                SerializationException.class,
+                ConstraintViolationException.class,
+                DifferentMessageIdException.class
+        );
+        return errorHandler;
     }
 
     private static ConsumerRecordRecoverer createRecoverer(
@@ -100,7 +123,7 @@ public class KafkaConfigUtil {
     }
 
     private static Map<String, Object> buildConsumerConfig(String bootstrapServers, ConsumerProperties consumerProperties) {
-        Map<String, Object> config = new LinkedHashMap<>(consumerProperties.getProperties());
+        Map<String, Object> config = new LinkedHashMap<>(consumerProperties.getAdditionalProps());
         config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         config.put(ConsumerConfig.GROUP_ID_CONFIG, consumerProperties.getGroupId());
         config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
@@ -111,13 +134,14 @@ public class KafkaConfigUtil {
     }
 
     private static Map<String, Object> buildProducerConfig(String bootstrapServers, ProducerProperties producerProperties) {
-        Map<String, Object> config = new LinkedHashMap<>(producerProperties.getProperties());
+        Map<String, Object> config = new LinkedHashMap<>(producerProperties.getAdditionalProps());
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         config.put(ProducerConfig.CLIENT_ID_CONFIG, producerProperties.getClientId());
-        config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         config.put(ProducerConfig.ACKS_CONFIG, producerProperties.getAcks());
-        config.put(ProducerConfig.RETRIES_CONFIG, Integer.MAX_VALUE);
+        config.put(ProducerConfig.RETRIES_CONFIG, producerProperties.getRetries());
+        config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, producerProperties.getEnableIdempotence());
         return config;
     }
 }

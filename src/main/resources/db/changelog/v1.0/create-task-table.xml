@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <changeSet id="Create '${mainSchema}.task' table" author="Application">
+
+        <createTable tableName="task" schemaName="${mainSchema}">
+            <column name="id" type="bigserial">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_${mainSchema}.task_id"/>
+            </column>
+            <column name="message_id" type="UUID">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="workload_time" type="numeric">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="next_attempt_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempt" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="started_at" type="timestamptz">
+                <constraints nullable="true"/>
+            </column>
+            <column name="finished_at" type="timestamptz">
+                <constraints nullable="true"/>
+            </column>
+            <column name="attempt_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+            <column name="progress" type="integer">
+                <constraints nullable="true"/>
+            </column>
+            <column name="optimistic_locking_version" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+    </changeSet>
+
+    <changeSet id="Add index for new tasks in '${mainSchema}.task' table" author="Application">
+        <sql>
+            create index idx_${mainSchema}_task_status_next_attempt_at
+                on ${mainSchema}.task (status, next_attempt_at)
+                where status = 'NEW'
+        </sql>
+    </changeSet>
+
+    <changeSet id="Add index for timed out tasks in '${mainSchema}.task table" author="Application">
+        <sql>
+            create index idx_${mainSchema}_task_status_started_at
+                on ${mainSchema}.task (status, started_at)
+                where status = 'IN_PROGRESS'
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

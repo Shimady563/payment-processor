@@ -1,0 +1,16 @@
+---
+task:
+  kafka:
+    enabled: ${INTEGRATIONS_TASK_ENABLED:true}
+    bootstrap-servers: ${INTEGRATIONS_TASK_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      client-id: ${INTEGRATIONS_TASK_PRODUCER_CLIENT_ID:payment-processor}
+    consumer:
+      topic: ${INTEGRATIONS_TASK_CONSUMER_TOPIC:tasks-in}
+      groupId: ${INTEGRATIONS_TASK_CONSUMER_GROUP_ID:payment-processor}
+      concurrency: ${INTEGRATIONS_TASK_CONSUMER_CONCURRENCY:3}
+      autoOffsetReset: ${INTEGRATIONS_TASK_CONSUMER_AUTO_OFFSET_RESET:earliest}
+      maxPollRecords: ${INTEGRATIONS_TASK_CONSUMER_MAX_POLL_RECORDS:500}
+      maxRetryAttempts: ${INTEGRATIONS_TASK_CONSUMER_MAX_RETRY_ATTEMPTS:3}
+      dlt:
+        name: ${INTEGRATIONS_TASK_CONSUMER_DLT_NAME:tasks-in-dlt}

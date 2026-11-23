@@ -4,6 +4,9 @@
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
 
     <property context="global" name="userRole" value="test_role"/>
+    <property context="global" name="mainSchema" value="payment"/>
+
+    <include file="create-main-schema.xml" relativeToChangelogFile="true"/>
 
     <include file="changelog-master.xml" relativeToChangelogFile="true"/>
 

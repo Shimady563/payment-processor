@@ -4,15 +4,16 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Getter
 @Setter
+@Validated
 public class ProducerProperties {
 
-    @NotBlank
     private String topic;
 
     @NotBlank
@@ -22,5 +23,11 @@ public class ProducerProperties {
     private String acks = "all";
 
     @NotNull
-    private Map<String, String> properties = new LinkedHashMap<>();
+    private Integer retries = Integer.MAX_VALUE;
+
+    @NotNull
+    private Boolean enableIdempotence = true;
+
+    @NotNull
+    private Map<String, String> additionalProps = new LinkedHashMap<>();
 }
