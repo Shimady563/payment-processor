@@ -4,7 +4,7 @@ Spring Boot service that receives task from Kafka and processes them using worke
 
 ## Requirements
 
-- JDK 25 (the Gradle toolchain requests Java 25)
+- JDK 25
 - Docker Engine with Compose
 - GNU Make
 
@@ -47,23 +47,22 @@ URLs once `bootRun` is listening:
 ## What the service does
 
 - Serves a stateless REST API under `/api/v1` with API for Tasks and Users management.
-- Uses Keycloak OAuth2 resource server for stateless JWT based authentication and authorization.
-- Publishes an OpenAPI UI and exposes Actuator health, info, and metrics.
-- Polls Kafka messages with Tasks and saves them locally.
-- Stores Tasks in PostgreSQL database.
+- Uses Keycloak IAM server for OAuth2 JWT based authentication and authorization.
+- Publishes an OpenAPI UI and exposes Actuator endpoints.
+- Polls Kafka messages with Task requests and saves them locally in PostgreSQL.
 - Runs tasks concurrently using worker pool and maintains their state in database.
 
 ## Decisions
 
-**Keycloak is the identity provider.** The application uses Keycloak resource server for users maintenance. It provides
-stateless JWT based authentication flow out of the box. The stateless approach allows for easy service use in
-microservice architecture. Keycloak was chosen to practice resource server integration with Spring Boot app.
+**Keycloak is the identity provider.** The application uses Keycloak for users maintenance. It provides
+stateless JWT based authentication flow out of the box. The stateless approach allows for easy integration into
+microservice architecture. Keycloak was chosen to practice Spring Security resource server integration.
 
 **Default container configs.** For local use, the default `payment` realm and databases are created on corresponding
 docker container startup. Default keycloak realm contains `payment-processor` client and two users: `payement-admin`
-with corresponding admin realm and client roles, 'payment-user' with user roles. Postgres init script contains creation
+with corresponding admin realm and client roles, `payment-user` with user roles. Postgres init script contains creation
 of separate databases for Keycloak (`keycloak`) and Application (`payment`). For both apps there is also creation of:
-specific role with minimal permissions, specific user with newly created role.
+concrete schema inside database, specific role with minimal permissions, specific user with newly created role.
 
 **Modular application properties structure.** Application properties are divided into several files and then imported
 into an application.yaml file. This modular structure helps to group similar properties and separate them into distinct
@@ -81,7 +80,7 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 ### Versions
 
-| Variable           | Default     | Used for              |
+| Variable           | Default     | Description           |
 |--------------------|-------------|-----------------------|
 | `POSTGRES_VERSION` | `17-alpine` | Postgres image        |
 | `KEYCLOAK_VERSION` | `26.8`      | Keycloak image        |
@@ -89,7 +88,7 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 ### Database
 
-| Variable                             | Default          | Used for                                          |
+| Variable                             | Default          | Description                                       |
 |--------------------------------------|------------------|---------------------------------------------------|
 | `DB_URL`                             | `localhost:5433` | JDBC host and port                                |
 | `DB_NAME`                            | `payment`        | Application database                              |
@@ -105,7 +104,7 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 ### Security
 
-| Variable                                       | Default                                | Used for                                   |
+| Variable                                       | Default                                | Description                                |
 |------------------------------------------------|----------------------------------------|--------------------------------------------|
 | `SECURITY_KEYCLOAK_URL`                        | `http://localhost:8081/realms/payment` | JWT issuer                                 |
 | `SECURITY_KEYCLOAK_CLIENT_RESOURCE_ID`         | `payment-processor`                    | Client whose roles are read from the token |
@@ -113,9 +112,28 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 | `SECURITY_WHITELIST`                           | Swagger and Actuator paths             | Unauthenticated paths                      |
 | `SECURITY_ALLOWED_ORIGINS`                     | `http://localhost:8080`                | CORS origins                               |
 
+### Task Kafka integration
+
+| Variable                                                           | Default             | Description                                                       |
+|--------------------------------------------------------------------|---------------------|-------------------------------------------------------------------|
+| `INTEGRATIONS_TASK_ENABLED`                                        | `true`              | Task integration feature flag                                     |
+| `INTEGRATIONS_TASK_BOOTSTRAP_SERVERS`                              | `localhost:9092`    | Task integration broker url                                       |
+| `INTEGRATIONS_TASK_CONSUMER_TOPIC`                                 | `tasks-in`          | Task integration input topic                                      |
+| `INTEGRATIONS_TASK_CONSUMER_GROUP_ID`                              | `payment-processor` | Task integration consumer group id                                |
+| `INTEGRATIONS_TASK_CONSUMER_CONCURRENCY`                           | `5`                 | Task integration consumer concurrency                             |
+| `INTEGRATIONS_TASK_CONSUMER_AUTO_OFFSET_RESET`                     | `earliest`          | Task integration consumer auto offset reset policy                |
+| `INTEGRATIONS_TASK_CONSUMER_MAX_POLL_RECORDS`                      | `500`               | Task integration consumer max records per poll                    |
+| `INTEGRATIONS_TASK_CONSUMER_DLT_NAME`                              | `tasks-in-dlt`      | Task integration DLT topic name                                   |
+| `INTEGRATIONS_TASK_CONSUMER_MAX_RETRY_ATTEMPTS`                    | `5`                 | Task integration max retry attempts for consumer record           |
+| `INTEGRATIONS_TASK_PRODUCER_CLIENT_ID`                             | `payment-processor` | Task integration producer client id                               |
+| `INTEGRATIONS_TASK_PRODUCER_ACKS`                                  | `all`               | Task integration producer acknowledgement policy                  |
+| `INTEGRATIONS_TASK_PRODUCER_LINGER_MS`                             | `10`                | Task integration producer max wait time before processing records |
+| `INTEGRATIONS_TASK_PRODUCER_ENABLE_IDEMPTOTENCY`                   | 'true`              | Task integration producer idempotency switch                      |
+| `INTEGRATIONS_TASK_PRODUCER_MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION` | `5`                 | Task integration max number of ongoing producer requests          |
+
 ### Apidocs
 
-| Variable                              | Default            | Used for                        |
+| Variable                              | Default            | Description                     |
 |---------------------------------------|--------------------|---------------------------------|
 | `APIDOCS_ENABLED`                     | `true`             | Apidocs feature flag            |
 | `APIDOCS_SWAGGER_ENABLED`             | `true`             | Apidocs swagger ui feature flag |
@@ -124,7 +142,7 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 ### General
 
-| Variable                     | Default               | Used for                                  |
+| Variable                     | Default               | Description                               |
 |------------------------------|-----------------------|-------------------------------------------|
 | `SERVER_PORT`                | `8080`                | HTTP port                                 |
 | `SERVER_BASEPATH`            | `/api/v1`             | Servlet context path                      |
@@ -134,7 +152,7 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 ## Custom properties
 
-| Property                                           | Default                                            | Purpose                                                                   |
+| Property                                           | Default                                            | Description                                                               |
 |----------------------------------------------------|----------------------------------------------------|---------------------------------------------------------------------------|
 | `security.whitelist`                               | Swagger and Actuator paths                         | Paths to add to security whitelist                                        |
 | `security.allowed-origins`                         | `http://localhost:8080`                            | Origin that are allowed by CORS configuration                             |
@@ -164,18 +182,3 @@ Seeded users in the `payment` realm:
 
 A missing or invalid token returns `401` with `{"message": "...", "code": 401}`. An authenticated caller without
 `READ_USER_INFO` returns `403` with the same shape. Swagger UI sends the bearer token through the **JWT** scheme.
-
-## Stack
-
-| Piece       | Version / choice                |
-|-------------|---------------------------------|
-| Java        | 25                              |
-| Gradle      | 9.8.2                           |
-| Spring Boot | 4.1.2                           |
-| Web         | MVC stack                       |
-| Security    | Ketcloak OAuth2 resource server |
-| Persistence | Spring Data JPA, PostgreSQL     |
-| Mapping     | MapStruct 1.6.3                 |
-| API docs    | springdoc 3.2.0                 |
-| Messaging   | `spring-boot-starter-kafka`     |
-| Tests       | JUnit 5, Testcontainers         |
