@@ -17,21 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class JwtAuthConverterTest {
-
     private final JwtAuthConverter converter = converter();
 
-    private static JwtAuthConverter converter() {
-        JwtAuthConverterProperties properties = properties();
-        return new JwtAuthConverter(properties, new UserPermissionsProvider(properties));
-    }
-
-    private static JwtAuthConverterProperties properties() {
-        JwtAuthConverterProperties properties = new JwtAuthConverterProperties();
-        properties.setResourceId("payment-processor");
-        properties.setPrincipalAttribute("preferred_username");
-        properties.setRolesToPermissions(Map.of("user", Set.of(UserPermissions.READ_USER_INFO)));
-        return properties;
-    }
 
     @Test
     void createsApplicationUserPrincipalFromKeycloakClaims() {
@@ -67,5 +54,18 @@ class JwtAuthConverterTest {
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("READ_USER_INFO");
         assertThat(authentication.getName()).isEqualTo("ada");
+    }
+
+    private static JwtAuthConverter converter() {
+        JwtAuthConverterProperties properties = properties();
+        return new JwtAuthConverter(properties, new UserPermissionsProvider(properties));
+    }
+
+    private static JwtAuthConverterProperties properties() {
+        JwtAuthConverterProperties properties = new JwtAuthConverterProperties();
+        properties.setResourceId("payment-processor");
+        properties.setPrincipalAttribute("preferred_username");
+        properties.setRolesToPermissions(Map.of("user", Set.of(UserPermissions.READ_USER_INFO)));
+        return properties;
     }
 }

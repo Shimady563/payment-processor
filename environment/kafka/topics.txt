@@ -1,0 +1,3 @@
+# topic-name|partitions|replication-factor
+tasks-in|5|1
+tasks-in-dlt|5|1

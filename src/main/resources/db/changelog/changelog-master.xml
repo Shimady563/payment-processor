@@ -4,5 +4,10 @@
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
 
     <property context="global" name="userRole" value="payment_app"/>
+    <property context="global" name="mainSchema" value="payment"/>
+
+    <include file="v1.0/create-task-table.xml" relativeToChangelogFile="true"/>
+
+    <include file="kafka-changelog-master.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

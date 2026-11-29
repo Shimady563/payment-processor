@@ -1,0 +1,23 @@
+integrations:
+  orders:
+    enabled: true
+    bootstrap-servers: localhost:9092
+    producer:
+      topic: orders
+      client-id: orders-producer
+      retries: 2147483647
+      enableIdempotence: true
+      acks: all
+      additionalProps:
+        linger.ms: "10"
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      topic: orders
+      group-id: orders-processor
+      concurrency: 1
+      autoOffsetReset: earliest
+      maxPollRecords: 500
+      maxRetryAttempts: 5
+      dlt:
+        name: orders-dlt
+      additionalProps: {}

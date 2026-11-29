@@ -13,8 +13,6 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 import static com.shimady.payment.processor.util.KeycloakUtil.getAccessToken;
@@ -54,19 +52,6 @@ class UserControllerTest implements BaseTestcontainersTest {
         return Stream.of(
                 Arguments.arguments(getAccessToken("test-admin", "test-admin-password"), "test-admin", "READ_USER_INFO"),
                 Arguments.arguments(getAccessToken("test-user", "test-password"), "test-user", "READ_USER_INFO")
-        );
-    }
-
-    private UserDto createUser(UserPermissions role) {
-        return new UserDto(
-                UUID.randomUUID().toString(),
-                "Test User Username",
-                "test@exmaple.com",
-                "Test User Firstname",
-                "Test User Lastname",
-                "Test User Fullname",
-                true,
-                Set.of(role)
         );
     }
 }

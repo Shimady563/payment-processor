@@ -23,6 +23,19 @@ security:
           admin:
             - READ_USER_INFO
 
+task:
+  kafka:
+    enabled: true
+    producer:
+      client-id: payment-processor
+    consumer:
+      topic: tasks-in
+      groupId: payment-processor
+      concurrency: 3
+      maxRetryAttempts: 3
+      dlt:
+        name: tasks-in-dlt
+
 logging:
   level:
     root: debug
