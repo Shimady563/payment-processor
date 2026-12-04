@@ -21,11 +21,13 @@ create database payment;
 \c payment
 
 create schema payment;
+create schema shedlock;
 
 create role payment_app;
 
 grant connect on database payment to payment_app;
 grant usage, create on schema payment to payment_app;
+grant usage, create on schema shedlock to payment_app;
 
 create user payment_user with password 'payment_user';
 

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <changeSet id="Add 'lease_until' column to '${mainSchema}.task' table" author="Application">
+        <preConditions>
+            <not>
+                <columnExists tableName="task" columnName="lease_until" schemaName="${mainSchema}"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="task" schemaName="${mainSchema}">
+            <column name="lease_until" type="timestamptz">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="Add 'result_description' column to '${mainSchema}.task' table" author="Application">
+        <preConditions>
+            <not>
+                <columnExists tableName="task" columnName="result_description" schemaName="${mainSchema}"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="task" schemaName="${mainSchema}">
+            <column name="result_description" type="varchar(255)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="Replace timed out tasks index with lease_until in '${mainSchema}.task' table"
+               author="Application">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="task" schemaName="${mainSchema}"
+                             indexName="idx_${mainSchema}_task_status_lease_until"/>
+            </not>
+        </preConditions>
+
+        <dropIndex indexName="idx_${mainSchema}_task_status_started_at"
+                   tableName="task" schemaName="${mainSchema}"/>
+
+        <sql>
+            CREATE INDEX idx_${mainSchema}_task_status_lease_until
+                ON ${mainSchema}.task (status, lease_until)
+                WHERE status = 'IN_PROGRESS';
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

@@ -10,7 +10,7 @@ spring:
       persistance.yaml,
       security.yaml,
       swagger.yaml,
-      task-kafka.yaml
+      task-execution.yaml
 
 server:
   servlet:

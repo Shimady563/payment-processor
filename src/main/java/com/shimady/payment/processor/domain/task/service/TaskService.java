@@ -1,15 +1,23 @@
 package com.shimady.payment.processor.domain.task.service;
 
+import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
+import com.shimady.payment.processor.domain.task.execution.model.TaskExecution;
 import com.shimady.payment.processor.domain.task.model.Task;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
 import com.shimady.payment.processor.domain.task.repository.TaskRepository;
 import com.shimady.payment.processor.integration.task.model.CreateTaskRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -17,6 +25,7 @@ import java.time.ZonedDateTime;
 public class TaskService {
     private final TaskRepository repository;
     private final Clock clock;
+    private final TaskExecutionProperties properties;
 
     public void createTask(CreateTaskRequest request) {
         log.debug("Creating new task. Id: [{}]", request.messageId());
@@ -26,7 +35,86 @@ public class TaskService {
         task.setWorkloadTime(request.workloadTime());
         task.setStatus(TaskStatus.NEW);
         task.setAttempt(0);
+        task.setProgress(0);
         task.setNextAttemptAt(ZonedDateTime.now(clock).plusSeconds(5L));
         repository.save(task);
+    }
+
+    @Transactional
+    @Retryable(
+            includes = OptimisticLockingFailureException.class,
+            maxRetriesString = "${task.execution.methodRetry.maxRetries}",
+            delayString = "${task.execution.methodRetry.delay}",
+            multiplierString = "${task.execution.methodRetry.multiplier}",
+            jitterString = "${task.execution.methodRetry.jitter}")
+    public Optional<TaskExecution> getReadyTask() {
+        ZonedDateTime now = ZonedDateTime.now(clock);
+        Optional<Task> taskOpt = repository.findReadyForProcessing(now);
+        taskOpt.ifPresent(task -> {
+            log.debug("Found task ready for processing. Task id: [{}]", task.getId());
+            task.setStartedAt(now);
+            task.setAttempt(task.getAttempt() + 1);
+            task.setStatus(TaskStatus.IN_PROGRESS);
+            task.setAttemptId(UUID.randomUUID());
+            task.setNextAttemptAt(now.plusSeconds(5L));
+            task.setLeaseUntil(now.plusSeconds(properties.getLeaseForSec()));
+            repository.saveAndFlush(task);
+        });
+        return taskOpt.map(t -> new TaskExecution(
+                t.getAttemptId(),
+                t.getId(),
+                t.getMessageId(),
+                t.getWorkloadTime()
+        ));
+    }
+
+    @Transactional
+    public boolean updateTaskProgress(Long id, UUID attemptId, int progress) {
+        log.debug("Updating task with id: [{}]. Attempt id: [{}], progress: [{}]", id, attemptId, progress);
+        ZonedDateTime now = ZonedDateTime.now(clock);
+        return repository.updateProgress(
+                id,
+                attemptId,
+                TaskStatus.IN_PROGRESS,
+                progress,
+                now.plusSeconds(properties.getLeaseForSec()),
+                now
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean updateTaskResult(Long id, UUID attemptId, TaskStatus status, int progress, String result) {
+        log.debug("Updating task with id: [{}]. Attempt id: [{}], status: [{}], progress: [{}], result: [{}]",
+                id, attemptId, status, progress, result);
+        return repository.updateResult(
+                id,
+                attemptId,
+                TaskStatus.IN_PROGRESS,
+                status,
+                progress,
+                result,
+                ZonedDateTime.now(clock)
+        ) == 1;
+    }
+
+    @Transactional
+    public void rescheduleTimedOutTasks() {
+        ZonedDateTime now = ZonedDateTime.now(clock);
+        List<Task> timedOut = repository.findTimedOut(now, properties.getTimeout().getBatchSize());
+        log.debug("Found {} timed out tasks, rescheduling", timedOut.size());
+        for (Task task : timedOut) {
+            if (task.getAttempt() >= properties.getMaxRetryAttempts()) {
+                task.setStatus(TaskStatus.FAILED);
+                task.setResultDescription("Maximum amount of retries exceeded");
+            } else {
+                task.setStatus(TaskStatus.NEW);
+                task.setNextAttemptAt(now.plusSeconds(5L));
+                task.setProgress(0);
+                task.setStartedAt(null);
+            }
+            task.setAttemptId(null);
+            task.setLeaseUntil(null);
+            task.setFinishedAt(null);
+        }
     }
 }

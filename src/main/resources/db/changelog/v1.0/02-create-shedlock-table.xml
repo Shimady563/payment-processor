@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <changeSet id="Create '${shedlockSchema}.shedlock' table" author="Application">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="shedlock" schemaName="${shedlockSchema}"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="shedlock" schemaName="${shedlockSchema}">
+            <column name="name" type="varchar(64)">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_${shedlockSchema}.shedlock_name"/>
+            </column>
+            <column name="lock_until" type="timestamptz">
+                <constraints nullable="true"/>
+            </column>
+            <column name="locked_at" type="timestamptz">
+                <constraints nullable="true"/>
+            </column>
+            <column name="locked_by" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>
