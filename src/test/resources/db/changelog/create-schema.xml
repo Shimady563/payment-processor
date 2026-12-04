@@ -9,4 +9,10 @@
         </sql>
     </changeSet>
 
+    <changeSet id="Create '${shedlockSchema}' schema" author="Application">
+        <sql>
+            create schema if not exists ${shedlockSchema};
+        </sql>
+    </changeSet>
+
 </databaseChangeLog>
