@@ -92,6 +92,22 @@ required.
 validation errors set as non retryable to help lower the pressure on application when some processing errors occur under
 the load (potential errors include database conflicts).
 
+**Tasks are processed in a fixed-size thread pool.** All tasks are processed using a thread pool with a fixed number of
+threads. Each worker continuously looks for tasks that are ready for processing. It acquires a task in a short
+transaction and then processes it, updating its progress in separate short transactions. For now, the workload is
+simulated using `Thread.sleep()`, but in the future, it will be replaced with external API calls. Short transactions
+allow these calls to be performed without holding database locks or keeping database
+transactions open for long periods without performing any database operations. Each worker leases a task for a fixed
+period of time. If a worker hangs and cannot renew its lease, the task is
+considered timed out and rescheduled. Each task has a fixed number of execution attempts. Progress updates are performed
+in such a way that a worker cannot update a task after its lease has expired and the task has become available for
+processing again.
+
+**Optimistic locking for tasks.** Optimistic locking was chosen over explicit locking because contention for tasks is
+not expected to be high, and retrying task acquisition is inexpensive.
+However, explicit locking is also a valid approach for this scenario. I would consider it if we introduce batch
+processing, deploy a large number of pods in production, or observe high contention and frequent retry failures.
+
 ## Configuration
 
 Runtime configuration properties can be set in `environment/.env`; the Makefile loads that file
@@ -149,6 +165,34 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 | `INTEGRATIONS_TASK_CONSUMER_MAX_RETRY_ATTEMPTS` | `3`                 | Retry attempts per record         |
 | `INTEGRATIONS_TASK_PRODUCER_CLIENT_ID`          | `payment-processor` | Producer client ID                |
 
+### Task execution
+
+| Variable                              | Default | Description                                                                          |
+|---------------------------------------|---------|--------------------------------------------------------------------------------------|
+| `TASK_EXECUTION_MAX_RETRY_ATTEMPTS`   | `5`     | Maximum execution attempts before a task is marked as failed                         |
+| `TASK_EXECUTION_LEASE_FOR_SEC`        | `30`    | Task execution lease duration in seconds                                             |
+| `TASK_EXECUTION_SCHEDULE_DELAY_MS`    | `1000`  | Delay between task execution scheduler runs, in milliseconds                         |
+| `TASK_EXECUTION_WORKER_POOL_SIZE`     | `4`     | Maximum number of concurrent task execution workers                                  |
+| `TASK_EXECUTION_WAIT_FOR_SHUTDOWN_MS` | `5000`  | Maximum time to wait for active workers during application shutdown, in milliseconds |
+
+### Task execution timeout handler
+
+| Variable                                   | Default | Description                                                   |
+|--------------------------------------------|---------|---------------------------------------------------------------|
+| `TASK_EXECUTION_TIMEOUT_SCHEDULE_DELAY_MS` | `5000`  | Delay between timed out task processing runs, in milliseconds |
+| `TASK_EXECUTION_TIMEOUT_LOCK_AT_LEAST_FOR` | `PT1S`  | Minimum duration to hold the distributed scheduler lock       |
+| `TASK_EXECUTION_TIMEOUT_LOCK_AT_MOST_FOR`  | `PT4S`  | Maximum duration to hold the distributed scheduler lock       |
+| `TASK_EXECUTION_TIMEOUT_BATCH_SIZE`        | `100`   | Maximum number of timed-out tasks processed per batch         |
+
+### Task execution method retry
+
+| Variable                                  | Default | Description                                                                |
+|-------------------------------------------|---------|----------------------------------------------------------------------------|
+| `TASK_EXECUTION_METHOD_RETRY_MAX_RETRIES` | `2`     | Maximum number of retries when an optimistic locking failure occurs        |
+| `TASK_EXECUTION_METHOD_RETRY_DELAY`       | `1000`  | Initial delay between retries, in milliseconds                             |
+| `TASK_EXECUTION_METHOD_RETRY_MULTIPLIER`  | `2`     | Multiplier applied to the retry delay after each attempt                   |
+| `TASK_EXECUTION_METHOD_RETRY_JITTER`      | `10`    | Random variation applied to the retry delay, reducing synchronized retries |
+
 ### API docs
 
 | Variable                              | Default            | Description                     |
@@ -167,16 +211,6 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 | `PROFILES_INCLUDE`           | `local`               | Extra Spring profiles to include            |
 | `LOGGING_LEVEL_BASEPACKAGE`  | `debug`               | Log level for the application's own classes |
 | `ACTUATOR_ENDPOINTS_INCLUDE` | `health,info,metrics` | Actuator endpoints to expose                |
-
-## Custom properties
-
-| Property                                           | Default                                               | Description                                              |
-|----------------------------------------------------|-------------------------------------------------------|----------------------------------------------------------|
-| `security.whitelist`                               | Swagger and Actuator paths                            | Paths that skip authentication                           |
-| `security.allowed-origins`                         | `http://localhost:8080`                               | Origins allowed by CORS                                  |
-| `security.jwt.auth.converter.resource-id`          | `payment-processor`                                   | Keycloak client whose roles are read from the token      |
-| `security.jwt.auth.converter.roles-to-permissions` | `user` → `READ_USER_INFO`, `admin` → `READ_USER_INFO` | Maps Keycloak client roles to the `UserPermissions` enum |
-| `security.jwt.auth.converter.principal-attribute`  | `preferred_username`                                  | Token claim used as the username                         |
 
 ## Calling the API
 
