@@ -5,8 +5,9 @@
 
     <property context="global" name="userRole" value="test_role"/>
     <property context="global" name="mainSchema" value="payment"/>
+    <property context="global" name="shedlockSchema" value="shedlock"/>
 
-    <include file="create-main-schema.xml" relativeToChangelogFile="true"/>
+    <include file="create-schema.xml" relativeToChangelogFile="true"/>
 
     <include file="changelog-master.xml" relativeToChangelogFile="true"/>
 

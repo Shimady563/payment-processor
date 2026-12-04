@@ -1,6 +1,6 @@
 package com.shimady.payment.processor.security.permission;
 
-import com.shimady.payment.processor.config.properties.JwtAuthConverterProperties;
+import com.shimady.payment.processor.security.config.properties.JwtAuthConverterProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;

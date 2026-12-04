@@ -3,12 +3,8 @@ server:
     context-path: /api/v1
 
 spring:
-  datasource:
-    hikari:
-      schema: test
   liquibase:
     change-log: classpath:db/changelog/test-changelog-master.xml
-    default-schema: test
     enabled: true
 
 security:
@@ -35,9 +31,25 @@ task:
       maxRetryAttempts: 3
       dlt:
         name: tasks-in-dlt
+  execution:
+    workerPoolSize: 3
+    scheduleDelayMs: 500
+    leaseForSec: 10
+    maxRetryAttempts: 3
+    waitForShutdownMs: 5000
+    timeout:
+      batchSize: 100
+      scheduleDelayMs: 5000
+      lockName: task-timeout-handler
+      lockAtLeastFor: 1s
+      lockAtMostFor: 10s
+    methodRetry:
+      maxRetries: 2
+      delay: 1000
+      multiplier: 2
+      jitter: 10
 
 logging:
   level:
-    root: debug
-    org.springframework.security: debug
     com.shimady.payment.processor: debug
+    com.shimady.kafka.common: debug

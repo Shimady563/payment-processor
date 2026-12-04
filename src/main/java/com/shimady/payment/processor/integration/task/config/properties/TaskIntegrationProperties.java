@@ -1,4 +1,4 @@
-package com.shimady.payment.processor.config.properties;
+package com.shimady.payment.processor.integration.task.config.properties;
 
 import com.shimady.kafka.common.config.ConsumerProperties;
 import com.shimady.kafka.common.config.ProducerProperties;

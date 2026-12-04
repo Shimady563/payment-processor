@@ -48,6 +48,9 @@ public class Task {
     @Column(name = "finished_at")
     private ZonedDateTime finishedAt;
 
+    @Column(name = "lease_until")
+    private ZonedDateTime leaseUntil;
+
     @Column(name = "attempt_id")
     private UUID attemptId;
 
@@ -56,6 +59,9 @@ public class Task {
 
     @Column(name = "progress")
     private Integer progress;
+
+    @Column(name = "result_description")
+    private String resultDescription;
 
     @Version
     @Column(name = "optimistic_locking_version", nullable = false)

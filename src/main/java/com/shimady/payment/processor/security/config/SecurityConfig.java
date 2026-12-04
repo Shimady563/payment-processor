@@ -1,9 +1,9 @@
-package com.shimady.payment.processor.config;
+package com.shimady.payment.processor.security.config;
 
 import com.shimady.payment.processor.security.RestAccessDeniedHandler;
 import com.shimady.payment.processor.security.RestAuthenticationEntryPoint;
 import com.shimady.payment.processor.security.converter.JwtAuthConverter;
-import com.shimady.payment.processor.config.properties.SecurityProperties;
+import com.shimady.payment.processor.security.config.properties.SecurityProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
