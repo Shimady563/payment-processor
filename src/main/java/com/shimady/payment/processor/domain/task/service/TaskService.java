@@ -28,7 +28,7 @@ public class TaskService {
     private final TaskExecutionProperties properties;
 
     public void createTask(CreateTaskRequest request) {
-        log.debug("Creating new task. Id: [{}]", request.messageId());
+        log.debug("Creating new task. MessageId: [{}]", request.messageId());
         Task task = new Task();
         task.setMessageId(request.messageId());
         task.setName(request.name());

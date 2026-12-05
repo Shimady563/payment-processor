@@ -1,15 +1,14 @@
 package com.shimady.payment.processor.domain.task.repository;
 
-import com.shimady.payment.processor.config.PostgresConfiguration;
+import com.shimady.payment.processor.config.DataJpaIntegrationTest;
 import com.shimady.payment.processor.domain.task.model.Task;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -18,14 +17,13 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class TaskRepositoryTest implements PostgresConfiguration {
-
+@DataJpaIntegrationTest
+class TaskRepositoryTest {
+    private static final ZoneId ZONE = ZoneId.of("UTC");
     private static final ZonedDateTime NOW =
-            ZonedDateTime.of(2026, 12, 4, 10, 0, 0, 0, ZoneId.of("UTC"));
-
+            ZonedDateTime.ofInstant(Instant.parse("2026-12-04T10:00:00Z"), ZONE);
     private static final int BATCH_SIZE = 2;
+    private static final int LEASE_FOR_SEC = 30;
 
     @Autowired
     private TaskRepository repository;
@@ -435,8 +433,6 @@ class TaskRepositoryTest implements PostgresConfiguration {
     }
 
     private long versionOf(Task task) {
-        return ((Number) task.getOptimisticLockingVersion()).longValue();
+        return task.getOptimisticLockingVersion();
     }
-
-    private static final int LEASE_FOR_SEC = 30;
 }

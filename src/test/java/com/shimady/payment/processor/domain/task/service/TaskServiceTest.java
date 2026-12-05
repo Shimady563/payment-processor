@@ -26,12 +26,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
     private static final ZoneId ZONE = ZoneId.of("UTC");
-
     private static final ZonedDateTime NOW =
             ZonedDateTime.ofInstant(Instant.parse("2026-12-04T10:00:00Z"), ZONE);
-
     private static final Clock CLOCK = Clock.fixed(NOW.toInstant(), ZONE);
-
     private static final int LEASE_FOR_SEC = 30;
     private static final int MAX_RETRY_ATTEMPTS = 3;
     private static final int TIMEOUT_BATCH_SIZE = 100;

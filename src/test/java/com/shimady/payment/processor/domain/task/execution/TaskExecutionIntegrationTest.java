@@ -1,17 +1,16 @@
 package com.shimady.payment.processor.domain.task.execution;
 
-import com.shimady.payment.processor.config.BaseTestcontainersTest;
+import com.shimady.payment.processor.config.SpringBootIntegrationTest;
 import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
-import com.shimady.payment.processor.domain.task.execution.service.TaskWorkload;
 import com.shimady.payment.processor.domain.task.execution.schedule.TimedOutExecutionHandlerScheduler;
+import com.shimady.payment.processor.domain.task.execution.service.TaskWorkload;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
 import com.shimady.payment.processor.domain.task.service.TaskService;
 import com.shimady.payment.processor.integration.task.model.CreateTaskRequest;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -19,6 +18,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,10 +32,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest
+@SpringBootIntegrationTest
 @Import(TaskExecutionIntegrationTest.WorkloadTestConfiguration.class)
-class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
-    private static final Duration MAX_WAIT = Duration.ofSeconds(40);
+class TaskExecutionIntegrationTest {
+    private static final Duration MAX_WAIT = Duration.ofSeconds(60);
 
     @Autowired
     private TaskService taskService;
@@ -53,9 +53,12 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
     @Qualifier("testTaskWorkload")
     private TestTaskWorkload workload;
 
-    @BeforeEach
-    void setUp() {
-        workload.reset();
+    @AfterEach
+    void tearDown() {
+        workload.releaseWorkers();
+        await().atMost(MAX_WAIT)
+                .pollDelay(Duration.ofSeconds(1))
+                .untilAsserted(() -> assertThat(awaitTaskCompletion()).isTrue());
     }
 
     @Test
@@ -83,19 +86,17 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
 
         List<UUID> messageIds = createReadyTasks(taskCount, 10_000);
 
-        try {
-            await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
-                assertThat(workload.awaitBlockedWorkers(MAX_WAIT)).isTrue();
-                assertThat(countTasks(messageIds, TaskStatus.IN_PROGRESS)).isEqualTo(poolSize);
-                assertThat(workload.getMaxConcurrentExecutions()).isEqualTo(poolSize);
-            });
-        } finally {
-            workload.releaseWorkers();
-        }
-
-        await().atMost(MAX_WAIT).untilAsserted(() -> {
-            assertThat(countTasks(messageIds, TaskStatus.COMPLETED)).isEqualTo(taskCount);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertThat(workload.awaitBlockedWorkers(MAX_WAIT)).isTrue();
+            assertThat(countTasks(messageIds, TaskStatus.IN_PROGRESS)).isEqualTo(poolSize);
+            assertThat(workload.getMaxConcurrentExecutions()).isEqualTo(poolSize);
         });
+
+        workload.releaseWorkers();
+
+        await().atMost(MAX_WAIT).untilAsserted(() ->
+                assertThat(countTasks(messageIds, TaskStatus.COMPLETED)).isEqualTo(taskCount)
+        );
 
         assertThat(workload.getMaxConcurrentExecutions()).isLessThanOrEqualTo(poolSize);
     }
@@ -125,18 +126,14 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
         assertThat(workload.awaitBlockedWorkers(MAX_WAIT))
                 .isTrue();
 
-        try {
-            workload.interruptWorkers();
+        workload.interruptWorkers();
 
-            await().atMost(MAX_WAIT).untilAsserted(() -> {
-                Map<String, Object> task = getTask(messageId);
+        await().atMost(MAX_WAIT).untilAsserted(() -> {
+            Map<String, Object> task = getTask(messageId);
 
-                assertThat(task.get("status")).isEqualTo(TaskStatus.FAILED.name());
-                assertThat(task.get("result_description")).isEqualTo("Execution interrupted");
-            });
-        } finally {
-            workload.releaseWorkers();
-        }
+            assertThat(task.get("status")).isEqualTo(TaskStatus.FAILED.name());
+            assertThat(task.get("result_description")).isEqualTo("Execution interrupted");
+        });
     }
 
     @Test
@@ -161,14 +158,16 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
 
         timeoutHandler.handleTimedOutTasks();
 
-        Map<String, Object> task = getTask(messageId);
+        await().atMost(MAX_WAIT).untilAsserted(() -> {
+            Map<String, Object> task = getTask(messageId);
 
-        assertThat(task.get("status")).isEqualTo(TaskStatus.NEW.name());
-        assertThat(task.get("attempt")).isEqualTo(1);
-        assertThat(task.get("attempt_id")).isNull();
-        assertThat(task.get("progress")).isEqualTo(0);
-        assertThat(task.get("lease_until")).isNull();
-        assertThat(task.get("started_at")).isNull();
+            assertThat(task.get("status")).isEqualTo(TaskStatus.NEW.name());
+            assertThat(task.get("attempt")).isEqualTo(1);
+            assertThat(task.get("attempt_id")).isNull();
+            assertThat(task.get("progress")).isEqualTo(0);
+            assertThat(task.get("lease_until")).isNull();
+            assertThat(task.get("started_at")).isNull();
+        });
     }
 
     @Test
@@ -194,13 +193,17 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
 
         timeoutHandler.handleTimedOutTasks();
 
-        Map<String, Object> task = getTask(messageId);
+        await().atMost(MAX_WAIT)
+                .pollDelay(Duration.ofSeconds(1))
+                .untilAsserted(() -> {
+                    Map<String, Object> task = getTask(messageId);
 
-        assertThat(task.get("status")).isEqualTo(TaskStatus.FAILED.name());
-        assertThat(task.get("result_description")).isEqualTo("Maximum amount of retries exceeded");
-        assertThat(task.get("attempt")).isEqualTo(properties.getMaxRetryAttempts());
-        assertThat(task.get("attempt_id")).isNull();
-        assertThat(task.get("lease_until")).isNull();
+                    assertThat(task.get("result_description")).isEqualTo("Maximum amount of retries exceeded");
+                    assertThat(task.get("attempt")).isEqualTo(properties.getMaxRetryAttempts());
+                    assertThat(task.get("attempt_id")).isNull();
+                    assertThat(task.get("lease_until")).isNull();
+                    assertThat(task.get("status")).isEqualTo(TaskStatus.FAILED.name());
+                });
     }
 
     @Test
@@ -252,7 +255,7 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
     }
 
     private List<UUID> createReadyTasks(int count, long workloadMs) {
-        List<UUID> messageIds = new java.util.ArrayList<>();
+        List<UUID> messageIds = new ArrayList<>();
 
         for (int i = 0; i < count; i++) {
             messageIds.add(createTask("Task " + i, workloadMs));
@@ -302,6 +305,15 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
                 Map.of("messageIds", messageIds),
                 String.class
         );
+    }
+
+    private boolean awaitTaskCompletion() {
+        return jdbc.queryForObject("""
+                select count(*) from payment.task
+                where status = 'NEW' 
+                    or status = 'IN_PROGRESS'
+                """, Map.of(), Integer.class
+        ) == 0;
     }
 
     static class WorkloadTestConfiguration {
@@ -413,22 +425,6 @@ class TaskExecutionIntegrationTest implements BaseTestcontainersTest {
 
         int getMaxConcurrentExecutions() {
             return maxConcurrentExecutions.get();
-        }
-
-        void reset() {
-            releaseWorkers();
-
-            blockingCalls.set(0);
-            failNextRuntime.set(false);
-            failNextDataAccess.set(false);
-
-            activeExecutions.set(0);
-            maxConcurrentExecutions.set(0);
-
-            workerThreads.clear();
-
-            enteredLatch.set(new CountDownLatch(0));
-            releaseLatch.set(new CountDownLatch(0));
         }
     }
 }

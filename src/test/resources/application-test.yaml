@@ -6,6 +6,7 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/test-changelog-master.xml
     enabled: true
+    default-schema: payment
 
 security:
   jwt:

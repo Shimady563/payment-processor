@@ -33,6 +33,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                 and t.attemptId = :attemptId
                 and t.status = :currentStatus
                 and t.progress <= :progress
+                and t.leaseUntil <= :prolongLeaseUntil
                 and t.leaseUntil > :now
             """)
     int updateProgress(

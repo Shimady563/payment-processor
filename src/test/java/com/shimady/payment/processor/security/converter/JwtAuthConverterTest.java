@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class JwtAuthConverterTest {
     private final JwtAuthConverter converter = converter();
 
-
     @Test
     void createsApplicationUserPrincipalFromKeycloakClaims() {
         Jwt jwt = Jwt.withTokenValue("token")
