@@ -1,6 +1,6 @@
 package com.shimady.payment.processor.security.converter;
 
-import com.shimady.payment.processor.config.properties.JwtAuthConverterProperties;
+import com.shimady.payment.processor.security.config.properties.JwtAuthConverterProperties;
 import com.shimady.payment.processor.security.authentication.UserAuthenticationToken;
 import com.shimady.payment.processor.security.permission.UserPermissions;
 import com.shimady.payment.processor.security.permission.UserPermissionsProvider;

@@ -1,11 +1,11 @@
-package com.shimady.payment.processor.config;
+package com.shimady.payment.processor.integration.task.config;
 
 import com.shimady.kafka.common.config.KafkaConfigUtil;
 import com.shimady.kafka.common.consumer.KafkaMessageListener;
 import com.shimady.kafka.common.consumer.MessageProcessingIntegrationService;
 import com.shimady.kafka.common.idempotency.IdempotencyStrategy;
 import com.shimady.kafka.common.idempotency.JdbcIdempotencyStrategy;
-import com.shimady.payment.processor.config.properties.TaskIntegrationProperties;
+import com.shimady.payment.processor.integration.task.config.properties.TaskIntegrationProperties;
 import com.shimady.payment.processor.domain.common.repository.DbConst;
 import com.shimady.payment.processor.integration.task.dto.TaskRequestDto;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

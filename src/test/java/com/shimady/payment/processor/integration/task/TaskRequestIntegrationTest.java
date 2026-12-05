@@ -1,12 +1,11 @@
 package com.shimady.payment.processor.integration.task;
 
-import com.shimady.payment.processor.config.BaseTestcontainersTest;
+import com.shimady.payment.processor.config.SpringBootIntegrationTest;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
@@ -21,8 +20,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest
-class TaskIntegrationTest implements BaseTestcontainersTest {
+@SpringBootIntegrationTest
+class TaskRequestIntegrationTest {
     public static final int MAX_WAIT_SECONDS = 60;
 
     @Autowired

@@ -1,4 +1,4 @@
-package com.shimady.payment.processor.config.properties;
+package com.shimady.payment.processor.security.config.properties;
 
 import com.shimady.payment.processor.security.permission.UserPermissions;
 import jakarta.validation.constraints.NotBlank;

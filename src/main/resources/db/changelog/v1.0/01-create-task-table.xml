@@ -4,9 +4,21 @@
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
 
     <changeSet id="Create '${mainSchema}.task' table" author="Application">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="task" schemaName="${mainSchema}"/>
+            </not>
+        </preConditions>
+
+        <createSequence
+                schemaName="${mainSchema}"
+                sequenceName="task_id_seq"
+                startValue="1"
+                incrementBy="50"
+                minValue="1"/>
 
         <createTable tableName="task" schemaName="${mainSchema}">
-            <column name="id" type="bigserial">
+            <column name="id" type="bigint">
                 <constraints primaryKey="true" nullable="false" primaryKeyName="pk_${mainSchema}.task_id"/>
             </column>
             <column name="message_id" type="UUID">
@@ -46,10 +58,16 @@
                 <constraints nullable="false"/>
             </column>
         </createTable>
-
     </changeSet>
 
     <changeSet id="Add index for new tasks in '${mainSchema}.task' table" author="Application">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="task" schemaName="${mainSchema}"
+                             indexName="idx_${mainSchema}_task_status_next_attempt_at"/>
+            </not>
+        </preConditions>
+
         <sql>
             create index idx_${mainSchema}_task_status_next_attempt_at
                 on ${mainSchema}.task (status, next_attempt_at)
@@ -58,6 +76,13 @@
     </changeSet>
 
     <changeSet id="Add index for timed out tasks in '${mainSchema}.task table" author="Application">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="task" schemaName="${mainSchema}"
+                             indexName="idx_${mainSchema}_task_status_started_at"/>
+            </not>
+        </preConditions>
+
         <sql>
             create index idx_${mainSchema}_task_status_started_at
                 on ${mainSchema}.task (status, started_at)
