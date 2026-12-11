@@ -1,7 +1,7 @@
 package com.shimady.payment.processor.integration.task.service;
 
 import com.shimady.kafka.common.consumer.MessageProcessingIntegrationService;
-import com.shimady.payment.processor.domain.task.service.TaskService;
+import com.shimady.payment.processor.domain.task.service.TaskManagementService;
 import com.shimady.payment.processor.integration.task.dto.TaskRequestDto;
 import com.shimady.payment.processor.integration.task.mapper.TaskRequestMapper;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class TaskProcessingIntegrationService implements MessageProcessingIntegrationService<TaskRequestDto> {
-    private final TaskService taskService;
+    private final TaskManagementService taskService;
     private final TaskRequestMapper mapper;
 
     @Override

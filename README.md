@@ -108,6 +108,12 @@ not expected to be high, and retrying task acquisition is inexpensive.
 However, explicit locking is also a valid approach for this scenario. I would consider it if we introduce batch
 processing, deploy a large number of pods in production, or observe high contention and frequent retry failures.
 
+**Task API.** Task search is implemented through a single endpoint that accepts either or both `id` and `messageId`,
+rather than using a separate endpoint with `id` as a path parameter. This is because the task ID is not available
+immediately after task creation. Ideally, this could be addressed by publishing task creation events through a separate
+Kafka flow. Another endpoint allows rescheduling failed tasks, provided they have not exceeded the maximum number of
+retry attempts.
+
 ## Configuration
 
 Runtime configuration properties can be set in `environment/.env`; the Makefile loads that file

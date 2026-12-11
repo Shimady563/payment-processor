@@ -6,7 +6,9 @@ import org.springframework.security.core.GrantedAuthority;
  * Permissions understood by this application.
  */
 public enum UserPermissions implements GrantedAuthority {
-    READ_USER_INFO;
+    READ_USER_INFO,
+    READ_TASK_INFO,
+    RESCHEDULE_TASK;
 
     @Override
     public String getAuthority() {

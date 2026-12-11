@@ -7,6 +7,7 @@ spring:
     change-log: classpath:db/changelog/test-changelog-master.xml
     enabled: true
     default-schema: payment
+    contexts: global, test
 
 security:
   jwt:
@@ -17,8 +18,11 @@ security:
         roles-to-permissions:
           user:
             - READ_USER_INFO
+            - READ_TASK_INFO
           admin:
             - READ_USER_INFO
+            - READ_TASK_INFO
+            - RESCHEDULE_TASK
 
 task:
   kafka:
@@ -33,6 +37,8 @@ task:
       dlt:
         name: tasks-in-dlt
   execution:
+    enabled: true
+    attemptDelayMs: 100
     workerPoolSize: 3
     scheduleDelayMs: 500
     leaseForSec: 10

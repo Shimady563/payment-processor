@@ -1,5 +1,7 @@
 package com.shimady.payment.processor.domain.task.service;
 
+import com.shimady.payment.processor.domain.task.exception.TaskNotFoundException;
+import com.shimady.payment.processor.domain.task.exception.TaskNotRescheduledException;
 import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
 import com.shimady.payment.processor.domain.task.execution.model.TaskExecution;
 import com.shimady.payment.processor.domain.task.model.Task;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,7 +25,8 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TaskService {
+@Transactional
+public class TaskManagementServiceImpl implements TaskManagementService {
     private final TaskRepository repository;
     private final Clock clock;
     private final TaskExecutionProperties properties;
@@ -36,11 +40,11 @@ public class TaskService {
         task.setStatus(TaskStatus.NEW);
         task.setAttempt(0);
         task.setProgress(0);
-        task.setNextAttemptAt(ZonedDateTime.now(clock).plusSeconds(5L));
+        task.setNextAttemptAt(ZonedDateTime.now(clock).plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
         repository.save(task);
     }
 
-    @Transactional
+    @Override
     @Retryable(
             includes = OptimisticLockingFailureException.class,
             maxRetriesString = "${task.execution.methodRetry.maxRetries}",
@@ -56,7 +60,7 @@ public class TaskService {
             task.setAttempt(task.getAttempt() + 1);
             task.setStatus(TaskStatus.IN_PROGRESS);
             task.setAttemptId(UUID.randomUUID());
-            task.setNextAttemptAt(now.plusSeconds(5L));
+            task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
             task.setLeaseUntil(now.plusSeconds(properties.getLeaseForSec()));
             repository.saveAndFlush(task);
         });
@@ -68,7 +72,7 @@ public class TaskService {
         ));
     }
 
-    @Transactional
+    @Override
     public boolean updateTaskProgress(Long id, UUID attemptId, int progress) {
         log.debug("Updating task with id: [{}]. Attempt id: [{}], progress: [{}]", id, attemptId, progress);
         ZonedDateTime now = ZonedDateTime.now(clock);
@@ -82,7 +86,7 @@ public class TaskService {
         ) == 1;
     }
 
-    @Transactional
+    @Override
     public boolean updateTaskResult(Long id, UUID attemptId, TaskStatus status, int progress, String result) {
         log.debug("Updating task with id: [{}]. Attempt id: [{}], status: [{}], progress: [{}], result: [{}]",
                 id, attemptId, status, progress, result);
@@ -97,7 +101,7 @@ public class TaskService {
         ) == 1;
     }
 
-    @Transactional
+    @Override
     public void rescheduleTimedOutTasks() {
         ZonedDateTime now = ZonedDateTime.now(clock);
         List<Task> timedOut = repository.findTimedOut(now, properties.getTimeout().getBatchSize());
@@ -108,7 +112,7 @@ public class TaskService {
                 task.setResultDescription("Maximum amount of retries exceeded");
             } else {
                 task.setStatus(TaskStatus.NEW);
-                task.setNextAttemptAt(now.plusSeconds(5L));
+                task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
                 task.setProgress(0);
                 task.setStartedAt(null);
             }
@@ -116,5 +120,27 @@ public class TaskService {
             task.setLeaseUntil(null);
             task.setFinishedAt(null);
         }
+    }
+
+    @Override
+    public void rescheduleFailedTask(Long id) {
+        log.debug("Rescheduling failed task by id: {}", id);
+        Task task = repository.findByIdAndStatus(id, TaskStatus.FAILED)
+                .orElseThrow(() -> new TaskNotFoundException("Failed task not found with id: " + id));
+
+        if (task.getAttempt() >= properties.getMaxRetryAttempts()) {
+            throw new TaskNotRescheduledException("Cannot reschedule failed task with id: " + id
+                    + " because maximum amount of retries exceeded");
+        }
+
+        ZonedDateTime now = ZonedDateTime.now(clock);
+        task.setStatus(TaskStatus.NEW);
+        task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
+        task.setProgress(0);
+        task.setStartedAt(null);
+        task.setFinishedAt(null);
+        task.setLeaseUntil(null);
+        task.setAttemptId(null);
+        task.setResultDescription(null);
     }
 }

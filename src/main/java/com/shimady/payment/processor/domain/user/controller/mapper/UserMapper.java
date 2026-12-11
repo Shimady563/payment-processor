@@ -16,6 +16,6 @@ public interface UserMapper {
     @Mapping(target = "lastName", expression = "java(user.lastName())")
     @Mapping(target = "fullName", expression = "java(user.fullName())")
     @Mapping(target = "emailVerified", expression = "java(user.emailVerified())")
-    @Mapping(target = "roles", expression = "java(user.roles())")
+    @Mapping(target = "permissions", expression = "java(user.permissions())")
     UserDto map(UserPrincipal user);
 }

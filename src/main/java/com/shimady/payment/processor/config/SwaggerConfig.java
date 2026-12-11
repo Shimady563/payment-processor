@@ -25,5 +25,6 @@ public class SwaggerConfig {
 
     public static class Tags {
         public static final String USER = "Users";
+        public static final String TASK = "Tasks";
     }
 }

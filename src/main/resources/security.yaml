@@ -18,5 +18,8 @@ security:
         roles-to-permissions:
           user:
             - READ_USER_INFO
+            - READ_TASK_INFO
           admin:
             - READ_USER_INFO
+            - READ_TASK_INFO
+            - RESCHEDULE_TASK

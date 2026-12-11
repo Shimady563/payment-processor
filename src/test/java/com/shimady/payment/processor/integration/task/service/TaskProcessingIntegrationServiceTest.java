@@ -1,7 +1,7 @@
 
 package com.shimady.payment.processor.integration.task.service;
 
-import com.shimady.payment.processor.domain.task.service.TaskService;
+import com.shimady.payment.processor.domain.task.service.TaskManagementService;
 import com.shimady.payment.processor.integration.task.dto.TaskRequestDto;
 import com.shimady.payment.processor.integration.task.mapper.TaskRequestMapper;
 import com.shimady.payment.processor.integration.task.model.CreateTaskRequest;
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class TaskProcessingIntegrationServiceTest {
 
     @Mock
-    private TaskService taskService;
+    private TaskManagementService taskService;
 
     @Mock
     private TaskRequestMapper mapper;

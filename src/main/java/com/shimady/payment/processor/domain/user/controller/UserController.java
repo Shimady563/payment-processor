@@ -35,9 +35,9 @@ public class UserController {
     @GetMapping
     @PreAuthorize("hasAuthority('READ_USER_INFO')")
     @Operation(
+            operationId = "getUserInfo",
             summary = "Get the current user",
-            description = "Returns the details of the user represented by the bearer token.",
-            security = @SecurityRequirement(name = "JWT")
+            description = "Returns the details of the user represented by the bearer token."
     )
     @ApiResponses({
             @ApiResponse(

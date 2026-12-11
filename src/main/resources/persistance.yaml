@@ -24,3 +24,4 @@ spring:
     change-log: classpath:db/changelog/changelog-master.xml
     default-schema: ${DB_SCHEMA:payment}
     enabled: ${DB_LIQUIBASE_ENABLED:true}
+    contexts: ${PROFILES_INCLUDE:global, local}

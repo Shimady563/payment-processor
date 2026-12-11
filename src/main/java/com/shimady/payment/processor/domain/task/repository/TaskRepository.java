@@ -3,6 +3,7 @@ package com.shimady.payment.processor.domain.task.repository;
 import com.shimady.payment.processor.domain.task.model.Task;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface TaskRepository extends JpaRepository<Task, Long> {
+public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificationExecutor<Task> {
 
     @Query("""
             from Task t
@@ -76,4 +77,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             limit :batchSize
             """)
     List<Task> findTimedOut(@Param("now") ZonedDateTime now, @Param("batchSize") Integer batchSize);
+
+    Optional<Task> findByIdAndStatus(Long id, TaskStatus status);
 }

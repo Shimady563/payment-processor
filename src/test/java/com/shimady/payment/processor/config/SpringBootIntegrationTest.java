@@ -1,6 +1,7 @@
 package com.shimady.payment.processor.config;
 
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.annotation.AliasFor;
 import org.springframework.test.context.ContextConfiguration;
 
 import java.lang.annotation.*;
@@ -16,4 +17,7 @@ import java.lang.annotation.*;
         KeycloakContextInitializer.class
 })
 public @interface SpringBootIntegrationTest {
+
+    @AliasFor(annotation = SpringBootTest.class, attribute = "properties")
+    String[] properties() default {};
 }

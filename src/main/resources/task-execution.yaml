@@ -15,6 +15,8 @@ task:
       dlt:
         name: ${INTEGRATIONS_TASK_CONSUMER_DLT_NAME:tasks-in-dlt}
   execution:
+    enabled: ${TASK_EXECUTION_ENABLED:true}
+    attemptDelayMs: ${TASK_EXECUTION_ATTEMPT_DELAY_MS:5000}
     maxRetryAttempts: ${TASK_EXECUTION_MAX_RETRY_ATTEMPTS:5}
     leaseForSec: ${TASK_EXECUTION_LEASE_FOR_SEC:30}
     scheduleDelayMs: ${TASK_EXECUTION_SCHEDULE_DELAY_MS:1000}

@@ -14,6 +14,9 @@ import org.springframework.validation.annotation.Validated;
 public class TaskExecutionProperties {
 
     @Positive
+    private Integer attemptDelayMs;
+
+    @Positive
     private Integer maxRetryAttempts;
 
     @Positive

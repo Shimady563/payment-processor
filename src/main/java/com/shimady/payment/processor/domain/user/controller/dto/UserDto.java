@@ -31,8 +31,8 @@ public record UserDto(
                 requiredMode = Schema.RequiredMode.REQUIRED)
         boolean emailVerified,
 
-        @Schema(description = "Roles recognized by this application", example = "[USER]",
+        @Schema(description = "Permissions recognized by this application", example = "[READ_USER_INFO]",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        Set<UserPermissions> roles
+        Set<UserPermissions> permissions
 ) {
 }
