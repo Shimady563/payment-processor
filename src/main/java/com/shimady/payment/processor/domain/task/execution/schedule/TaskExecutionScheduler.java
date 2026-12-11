@@ -3,11 +3,12 @@ package com.shimady.payment.processor.domain.task.execution.schedule;
 import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
 import com.shimady.payment.processor.domain.task.execution.model.TaskExecution;
 import com.shimady.payment.processor.domain.task.execution.service.TaskExecutionService;
-import com.shimady.payment.processor.domain.task.service.TaskService;
+import com.shimady.payment.processor.domain.task.service.TaskManagementService;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -20,9 +21,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(value = "task.execution.enabled", havingValue = "true")
 public class TaskExecutionScheduler {
     private final AtomicBoolean stopping = new AtomicBoolean(false);
-    private final TaskService taskService;
+    private final TaskManagementService taskService;
     private final TaskExecutionService taskExecutionService;
     private final TaskExecutionProperties properties;
 

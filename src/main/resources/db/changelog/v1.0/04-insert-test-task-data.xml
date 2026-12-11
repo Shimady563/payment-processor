@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <changeSet id="Populate '${mainSchema}.task' table with test data" author="Application" context="local">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                select count(*)
+                from ${mainSchema}.task;
+            </sqlCheck>
+        </preConditions>
+
+        <sqlFile path="db/changelog/v1.0/sql/test-task-data.sql"
+                 splitStatements="false"
+                 endDelimiter=";"
+                 stripComments="true"/>
+    </changeSet>
+
+</databaseChangeLog>

@@ -33,6 +33,9 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setStatus(code);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.getWriter().write(
-                mapper.writerWithDefaultPrettyPrinter().writeValueAsString(AppError.of(code, exception.getMessage())));
+                mapper.writerWithDefaultPrettyPrinter().writeValueAsString(
+                        AppError.of(code, "Invalid or missing authentication credentials")
+                )
+        );
     }
 }

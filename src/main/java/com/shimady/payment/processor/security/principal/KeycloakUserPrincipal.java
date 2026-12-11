@@ -15,10 +15,10 @@ public record KeycloakUserPrincipal(
         String lastName,
         String fullName,
         boolean emailVerified,
-        Set<UserPermissions> roles
+        Set<UserPermissions> permissions
 ) implements UserPrincipal {
 
     public KeycloakUserPrincipal {
-        roles = Set.copyOf(roles);
+        permissions = Set.copyOf(permissions);
     }
 }

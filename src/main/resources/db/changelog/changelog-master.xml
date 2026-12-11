@@ -10,6 +10,7 @@
     <include file="v1.0/01-create-task-table.xml" relativeToChangelogFile="true"/>
     <include file="v1.0/02-create-shedlock-table.xml" relativeToChangelogFile="true"/>
     <include file="v1.0/03-update-task-table.xml" relativeToChangelogFile="true"/>
+    <include file="v1.0/04-insert-test-task-data.xml" relativeToChangelogFile="true"/>
 
     <include file="kafka-changelog-master.xml" relativeToChangelogFile="true"/>
 

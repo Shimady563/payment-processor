@@ -24,7 +24,7 @@ public interface UserPrincipal extends Principal {
 
     boolean emailVerified();
 
-    Set<UserPermissions> roles();
+    Set<UserPermissions> permissions();
 
     @Override
     default String getName() {
