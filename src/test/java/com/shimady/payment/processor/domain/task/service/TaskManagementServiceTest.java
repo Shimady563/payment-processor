@@ -1,5 +1,7 @@
 package com.shimady.payment.processor.domain.task.service;
 
+import com.shimady.payment.processor.domain.task.exception.TaskNotFoundException;
+import com.shimady.payment.processor.domain.task.exception.TaskNotRescheduledException;
 import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
 import com.shimady.payment.processor.domain.task.execution.model.TaskExecution;
 import com.shimady.payment.processor.domain.task.model.Task;
@@ -10,11 +12,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,7 +26,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class TaskServiceTest {
+class TaskManagementServiceTest {
     private static final ZoneId ZONE = ZoneId.of("UTC");
     private static final ZonedDateTime NOW =
             ZonedDateTime.ofInstant(Instant.parse("2026-12-04T10:00:00Z"), ZONE);
@@ -32,24 +34,25 @@ class TaskServiceTest {
     private static final int LEASE_FOR_SEC = 30;
     private static final int MAX_RETRY_ATTEMPTS = 3;
     private static final int TIMEOUT_BATCH_SIZE = 100;
+    private static final int ATTEMPT_DELAY_MS = 100;
 
     @Mock
     private TaskRepository repository;
 
-    @InjectMocks
-    private TaskService taskService;
+    private TaskManagementService taskService;
 
     @BeforeEach
     void setUp() {
         TaskExecutionProperties properties = new TaskExecutionProperties();
         properties.setLeaseForSec(LEASE_FOR_SEC);
         properties.setMaxRetryAttempts(MAX_RETRY_ATTEMPTS);
+        properties.setAttemptDelayMs(ATTEMPT_DELAY_MS);
 
         TaskExecutionProperties.Timeout timeout = new TaskExecutionProperties.Timeout();
         timeout.setBatchSize(TIMEOUT_BATCH_SIZE);
         properties.setTimeout(timeout);
 
-        taskService = new TaskService(repository, CLOCK, properties);
+        taskService = new TaskManagementServiceImpl(repository, CLOCK, properties);
     }
 
     @Test
@@ -76,7 +79,7 @@ class TaskServiceTest {
         assertEquals(TaskStatus.NEW, savedTask.getStatus());
         assertEquals(0, savedTask.getAttempt());
         assertEquals(0, savedTask.getProgress());
-        assertEquals(NOW.plusSeconds(5), savedTask.getNextAttemptAt());
+        assertEquals(NOW.plus(ATTEMPT_DELAY_MS, ChronoUnit.MILLIS), savedTask.getNextAttemptAt());
     }
 
     @Test
@@ -101,7 +104,7 @@ class TaskServiceTest {
         assertEquals(TaskStatus.IN_PROGRESS, task.getStatus());
         assertEquals(2, task.getAttempt());
         assertEquals(NOW, task.getStartedAt());
-        assertEquals(NOW.plusSeconds(5), task.getNextAttemptAt());
+        assertEquals(NOW.plus(ATTEMPT_DELAY_MS, ChronoUnit.MILLIS), task.getNextAttemptAt());
         assertEquals(NOW.plusSeconds(LEASE_FOR_SEC), task.getLeaseUntil());
         assertNotNull(task.getAttemptId());
 
@@ -242,7 +245,7 @@ class TaskServiceTest {
 
         assertEquals(TaskStatus.NEW, task.getStatus());
         assertEquals(0, task.getProgress());
-        assertEquals(NOW.plusSeconds(5), task.getNextAttemptAt());
+        assertEquals(NOW.plus(ATTEMPT_DELAY_MS, ChronoUnit.MILLIS), task.getNextAttemptAt());
         assertNull(task.getStartedAt());
         assertNull(task.getAttemptId());
         assertNull(task.getLeaseUntil());
@@ -310,6 +313,92 @@ class TaskServiceTest {
                 .thenReturn(List.of(task));
 
         taskService.rescheduleTimedOutTasks();
+    }
+
+    @Test
+    void shouldRescheduleFailedTaskBackToNew() {
+        Long taskId = 5L;
+        UUID messageId = UUID.randomUUID();
+
+        Task task = new Task();
+        task.setId(taskId);
+        task.setMessageId(messageId);
+        task.setName("test-task - reschedule");
+        task.setWorkloadTime(Duration.ofSeconds(10));
+        task.setStatus(TaskStatus.FAILED);
+        task.setAttempt(2);
+        task.setProgress(75);
+        task.setStartedAt(NOW.minusMinutes(10));
+        task.setFinishedAt(NOW.minusMinutes(5));
+        task.setNextAttemptAt(NOW.minusSeconds(60));
+        task.setLeaseUntil(NOW.minusMinutes(10));
+        task.setAttemptId(UUID.randomUUID());
+        task.setResultDescription("Execution failed: connection timeout");
+
+        when(repository.findByIdAndStatus(taskId, TaskStatus.FAILED))
+                .thenReturn(Optional.of(task));
+
+        taskService.rescheduleFailedTask(taskId);
+
+        assertEquals(TaskStatus.NEW, task.getStatus());
+        assertEquals(0, task.getProgress());
+        assertNull(task.getStartedAt());
+        assertNull(task.getFinishedAt());
+        assertEquals(NOW.plus(ATTEMPT_DELAY_MS, ChronoUnit.MILLIS), task.getNextAttemptAt());
+        assertNull(task.getLeaseUntil());
+        assertNull(task.getAttemptId());
+        assertNull(task.getResultDescription());
+
+        verify(repository).findByIdAndStatus(taskId, TaskStatus.FAILED);
+    }
+
+    @Test
+    void shouldThrowTaskNotRescheduledWhenMaxRetriesExceeded() {
+        Long taskId = 6L;
+
+        Task task = new Task();
+        task.setId(taskId);
+        task.setStatus(TaskStatus.FAILED);
+        task.setAttempt(MAX_RETRY_ATTEMPTS);
+        task.setProgress(50);
+        task.setResultDescription("Maximum amount of retries exceeded");
+
+        when(repository.findByIdAndStatus(taskId, TaskStatus.FAILED))
+                .thenReturn(Optional.of(task));
+
+        TaskNotRescheduledException ex = assertThrows(
+                TaskNotRescheduledException.class,
+                () -> taskService.rescheduleFailedTask(taskId)
+        );
+
+        assertTrue(ex.getMessage().contains("maximum amount of retries exceeded"));
+        assertTrue(ex.getMessage().contains(String.valueOf(taskId)));
+
+        assertEquals(TaskStatus.FAILED, task.getStatus());
+        assertEquals(MAX_RETRY_ATTEMPTS, task.getAttempt());
+        assertEquals(50, task.getProgress());
+
+        verify(repository).findByIdAndStatus(taskId, TaskStatus.FAILED);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowTaskNotFoundExceptionWhenTaskDoesNotExist() {
+        Long nonExistentId = 999L;
+
+        when(repository.findByIdAndStatus(nonExistentId, TaskStatus.FAILED))
+                .thenReturn(Optional.empty());
+
+        TaskNotFoundException ex = assertThrows(
+                TaskNotFoundException.class,
+                () -> taskService.rescheduleFailedTask(nonExistentId)
+        );
+
+        assertTrue(ex.getMessage().contains("Failed task not found"));
+        assertTrue(ex.getMessage().contains(String.valueOf(nonExistentId)));
+
+        verify(repository).findByIdAndStatus(nonExistentId, TaskStatus.FAILED);
+        verify(repository, never()).save(any());
     }
 
     private Task createTask() {

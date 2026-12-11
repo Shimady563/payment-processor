@@ -48,7 +48,7 @@ class JwtAuthConverterTest {
         assertThat(user.lastName()).isEqualTo("Lovelace");
         assertThat(user.fullName()).isEqualTo("Ada Lovelace");
         assertThat(user.emailVerified()).isTrue();
-        assertThat(user.roles()).containsExactly(UserPermissions.READ_USER_INFO);
+        assertThat(user.permissions()).containsExactly(UserPermissions.READ_USER_INFO);
         assertThat(authentication.getAuthorities())
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("READ_USER_INFO");

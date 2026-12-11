@@ -5,7 +5,7 @@ import com.shimady.payment.processor.domain.task.execution.config.properties.Tas
 import com.shimady.payment.processor.domain.task.execution.schedule.TimedOutExecutionHandlerScheduler;
 import com.shimady.payment.processor.domain.task.execution.service.TaskWorkload;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
-import com.shimady.payment.processor.domain.task.service.TaskService;
+import com.shimady.payment.processor.domain.task.service.TaskManagementService;
 import com.shimady.payment.processor.integration.task.model.CreateTaskRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -32,13 +32,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootIntegrationTest
+@SpringBootIntegrationTest(properties = "task.execution.attemptDelayMs=5000")
 @Import(TaskExecutionIntegrationTest.WorkloadTestConfiguration.class)
 class TaskExecutionIntegrationTest {
     private static final Duration MAX_WAIT = Duration.ofSeconds(60);
 
     @Autowired
-    private TaskService taskService;
+    private TaskManagementService taskService;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbc;
