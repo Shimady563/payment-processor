@@ -24,7 +24,7 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
             """)
     Optional<Task> findReadyForProcessing(@Param("now") ZonedDateTime now);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update Task t
             set t.progress = :progress,
@@ -46,7 +46,7 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
             @Param("now") ZonedDateTime now
     );
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update Task t
             set t.progress = :progress,
@@ -79,4 +79,11 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
     List<Task> findTimedOut(@Param("now") ZonedDateTime now, @Param("batchSize") Integer batchSize);
 
     Optional<Task> findByIdAndStatus(Long id, TaskStatus status);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from Task t
+            where t.finishedAt <= :dateTime
+            """)
+    int deleteFinishedBefore(@Param("id") ZonedDateTime dateTime);
 }

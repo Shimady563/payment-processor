@@ -10,7 +10,8 @@ spring:
       persistance.yaml,
       security.yaml,
       swagger.yaml,
-      task-execution.yaml
+      task-execution.yaml,
+      monitoring.yaml
 
 server:
   servlet:
@@ -23,9 +24,5 @@ logging:
     root: info
     com.shimady.payment.processor: ${LOGGING_LEVEL_BASEPACKAGE:debug}
     com.shimady.kafka.common: ${LOGGING_LEVEL_BASEPACKAGE:debug}
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: ${ACTUATOR_ENDPOINTS_INCLUDE:health,info,metrics}
+  pattern:
+    correlation: "[%X{trace_id:-},%X{span_id:-}]"

@@ -28,6 +28,8 @@ dependencies {
     implementation "net.javacrumbs.shedlock:shedlock-spring:${shedlockVersion}"
     implementation "net.javacrumbs.shedlock:shedlock-provider-jdbc-template:${shedlockVersion}"
     implementation "org.mapstruct:mapstruct:${mapstructVersion}"
+    implementation "io.micrometer:micrometer-tracing-bridge-otel"
+    implementation "io.opentelemetry:opentelemetry-api"
 
     compileOnly "org.projectlombok:lombok"
 

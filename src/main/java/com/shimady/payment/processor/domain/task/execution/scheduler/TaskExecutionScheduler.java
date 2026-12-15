@@ -1,4 +1,4 @@
-package com.shimady.payment.processor.domain.task.execution.schedule;
+package com.shimady.payment.processor.domain.task.execution.scheduler;
 
 import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
 import com.shimady.payment.processor.domain.task.execution.model.TaskExecution;
