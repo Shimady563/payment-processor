@@ -21,28 +21,28 @@ make
 That runs the default `run` target, which does three things:
 
 1. Builds the project with Gradle.
-2. Starts the local environment — Postgres, Kafka, and Keycloak — with Docker Compose.
-3. Runs the application with the Spring Boot Gradle plugin (`bootRun`).
+2. Builds docker image of application.
+3. Starts the local environment, including container with the application.
 
 Other targets:
 
-| Command             | Effect                                                                  |
-|---------------------|-------------------------------------------------------------------------|
-| `make up`           | Start the Compose services in the background                            |
-| `make down`         | Stop and remove the containers and network; the Postgres volume is kept |
-| `make restart`      | Restart the running containers                                          |
-| `make gradle-build` | Build the project (`clean build`), tests skipped                        |
-| `make boot-run`     | Run the application once the dependencies are already up                |
-| `make stop`         | Alias for `make down`                                                   |
+| Command             | Effect                                                             |
+|---------------------|--------------------------------------------------------------------|
+| `make up`           | Start the infrastructure containers                                |
+| `make down`         | Stop and remove the containers and network                         |
+| `make gradle-build` | Build the project, tests skipped                                   |
+| `make boot-run`     | Run the application once the dependencies are already up           |
+| `make run-dev`      | Build, start infrastructure, and run the application in foreground |
 
-Once `bootRun` is listening, these endpoints are available:
+Once application is running, these endpoints are available:
 
-| Address                                        | Purpose                                                                                                                |
-|------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| `http://localhost:8080/api/v1/swagger-ui.html` | OpenAPI (Swagger) UI                                                                                                   |
-| `http://localhost:8080/api/v1/actuator/health` | Health endpoint                                                                                                        |
-| `http://localhost:8081`                        | Keycloak (admin console; login `keycloak_admin` / `keycloak_admin`)                                                    |
-| `localhost:5433`                               | PostgreSQL — database `payment`, login `payment_user` / `password `payment_user`, or superuser `postgres` / `postgres` |
+| Address                                        | Purpose                                                             |
+|------------------------------------------------|---------------------------------------------------------------------|
+| `http://localhost:8080/api/v1/swagger-ui.html` | OpenAPI (Swagger) UI                                                |
+| `http://localhost:8080/api/v1/actuator/health` | Health endpoint                                                     |
+| `http://localhost:8081`                        | Keycloak (admin console; login `keycloak_admin` / `keycloak_admin`) |
+| `http://localhost:8082`                        | Kafka UI (requires `kafka-ui` service from docker-compose)          |
+| `http://localhost:3000`                        | Grafana / OTel LGTM (requires `monitoring` profile)                 |
 
 ## What the service does
 
@@ -114,6 +114,19 @@ immediately after task creation. Ideally, this could be addressed by publishing 
 Kafka flow. Another endpoint allows rescheduling failed tasks, provided they have not exceeded the maximum number of
 retry attempts.
 
+**Instrumentation.** The application is instrumented using the OpenTelemetry Java Agent, which collects and exports
+metrics, logs, and traces to the Grafana LGTM stack. This is particularly useful during development, providing a GUI for
+exploring metrics, traces, logs, and profiling data. Application-level metrics and tracing are implemented using
+Micrometer. Additionally, task-processing-specific metrics were introduced to track the number of successful and failed
+tasks, as well as task processing and execution times.
+
+There are still several areas for improvement. These include adding metrics to identify tasks stuck in progress and
+profiling the application under real-world load to determine optimal connection pool sizes, consumer concurrency, and
+replica counts. For cloud environments, additional tags are needed to distinguish metrics across different namespaces
+and/or pods. Finally, `messageId` should be added as a tracing attribute to correlate Kafka consumption, task
+processing, and task retrieval. Custom Grafana dashboards should also be introduced, particularly to provide better
+visibility into business-related task metrics.
+
 ## Configuration
 
 Runtime configuration properties can be set in `environment/.env`; the Makefile loads that file
@@ -124,11 +137,13 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 ### Versions
 
-| Variable           | Default     | Description               |
-|--------------------|-------------|---------------------------|
-| `POSTGRES_VERSION` | `17-alpine` | Postgres image tag        |
-| `KEYCLOAK_VERSION` | `26.8`      | Keycloak image tag        |
-| `KAFKA_VERSION`    | `8.1.0`     | Confluent Kafka image tag |
+| Variable               | Default     | Description                 |
+|------------------------|-------------|-----------------------------|
+| `POSTGRES_VERSION`     | `17-alpine` | Postgres image tag          |
+| `KEYCLOAK_VERSION`     | `26.8`      | Keycloak image tag          |
+| `KAFKA_VERSION`        | `8.1.0`     | Confluent Kafka image tag   |
+| `KAFKA_UI_VERSION`     | `v0.7.2`    | Kafka UI image tag          |
+| `GRAFANA_LGTM_VERSION` | `0.43.0`    | Grafana OTel LGTM image tag |
 
 ### Database
 
@@ -175,7 +190,9 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 
 | Variable                              | Default | Description                                                                          |
 |---------------------------------------|---------|--------------------------------------------------------------------------------------|
+| `TASK_EXECUTION_ENABLED`              | `true`  | Task execution on/off switch                                                         |
 | `TASK_EXECUTION_MAX_RETRY_ATTEMPTS`   | `5`     | Maximum execution attempts before a task is marked as failed                         |
+| `TASK_EXECUTION_ATTEMPT_DELAY_MS`     | `5000`  | Delay between retry attempts, in milliseconds                                        |
 | `TASK_EXECUTION_LEASE_FOR_SEC`        | `30`    | Task execution lease duration in seconds                                             |
 | `TASK_EXECUTION_SCHEDULE_DELAY_MS`    | `1000`  | Delay between task execution scheduler runs, in milliseconds                         |
 | `TASK_EXECUTION_WORKER_POOL_SIZE`     | `4`     | Maximum number of concurrent task execution workers                                  |
@@ -218,6 +235,13 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 | `LOGGING_LEVEL_BASEPACKAGE`  | `debug`               | Log level for the application's own classes |
 | `ACTUATOR_ENDPOINTS_INCLUDE` | `health,info,metrics` | Actuator endpoints to expose                |
 
+### Housekeeping
+
+| Variable                           | Default             | Description                              |
+|------------------------------------|---------------------|------------------------------------------|
+| `HOUSEKEEPING_JOB_CRON`            | `0 0 0 * * Sat,Sun` | Cron expression for the housekeeping job |
+| `HOUSEKEEPING_TASK_KEEP_DATA_DAYS` | `365`               | Number of days of task data to retain    |
+
 ## Calling the API
 
 Request a token with a password grant against the public client:
@@ -233,10 +257,10 @@ curl -s -X POST "http://localhost:8081/realms/payment/protocol/openid-connect/to
 
 The `payment` realm ships with two seeded users:
 
-| Username | Password         | Client role | Permission       |
-|----------|------------------|-------------|------------------|
-| `user`   | `user-password`  | `user`      | `READ_USER_INFO` |
-| `admin`  | `admin-password` | `admin`     | `READ_USER_INFO` |
+| Username | Password         | Client role | Permission                                            |
+|----------|------------------|-------------|-------------------------------------------------------|
+| `user`   | `user-password`  | `user`      | `READ_USER_INFO`, `READ_TASK_INFO`                    |
+| `admin`  | `admin-password` | `admin`     | `READ_USER_INFO`, `READ_TASK_INFO`, `RESCHEDULE_TASK` |
 
 Requests without a valid token get a `401`, and authenticated callers without `READ_USER_INFO`
 get a `403`; both use the same error body shape (`{"message": "...", "code": ...}`). In Swagger UI,
