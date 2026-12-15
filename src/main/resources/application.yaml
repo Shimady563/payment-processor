@@ -11,7 +11,8 @@ spring:
       security.yaml,
       swagger.yaml,
       task-execution.yaml,
-      monitoring.yaml
+      monitoring.yaml,
+      housekeeping.yaml
 
 server:
   servlet:
