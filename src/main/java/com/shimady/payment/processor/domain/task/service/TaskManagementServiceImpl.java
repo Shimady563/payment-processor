@@ -105,20 +105,22 @@ public class TaskManagementServiceImpl implements TaskManagementService {
     public void rescheduleTimedOutTasks() {
         ZonedDateTime now = ZonedDateTime.now(clock);
         List<Task> timedOut = repository.findTimedOut(now, properties.getTimeout().getBatchSize());
-        log.debug("Found {} timed out tasks, rescheduling", timedOut.size());
-        for (Task task : timedOut) {
-            if (task.getAttempt() >= properties.getMaxRetryAttempts()) {
-                task.setStatus(TaskStatus.FAILED);
-                task.setResultDescription("Maximum amount of retries exceeded");
-            } else {
-                task.setStatus(TaskStatus.NEW);
-                task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
-                task.setProgress(0);
-                task.setStartedAt(null);
+        if (!timedOut.isEmpty()) {
+            log.debug("Found {} timed out tasks, rescheduling", timedOut.size());
+            for (Task task : timedOut) {
+                if (task.getAttempt() >= properties.getMaxRetryAttempts()) {
+                    task.setStatus(TaskStatus.FAILED);
+                    task.setResultDescription("Maximum amount of retries exceeded");
+                } else {
+                    task.setStatus(TaskStatus.NEW);
+                    task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
+                    task.setProgress(0);
+                    task.setStartedAt(null);
+                }
+                task.setAttemptId(null);
+                task.setLeaseUntil(null);
+                task.setFinishedAt(null);
             }
-            task.setAttemptId(null);
-            task.setLeaseUntil(null);
-            task.setFinishedAt(null);
         }
     }
 

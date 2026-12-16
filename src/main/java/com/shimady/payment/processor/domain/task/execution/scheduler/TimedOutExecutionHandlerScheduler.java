@@ -1,4 +1,4 @@
-package com.shimady.payment.processor.domain.task.execution.schedule;
+package com.shimady.payment.processor.domain.task.execution.scheduler;
 
 import com.shimady.payment.processor.domain.task.service.TaskManagementService;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ public class TimedOutExecutionHandlerScheduler {
 
     @Scheduled(fixedDelayString = "${task.execution.timeout.scheduleDelayMs}")
     @SchedulerLock(
-            name = "${task.execution.timeout.lockName}",
+            name = "handleTimedOutTasksJob",
             lockAtLeastFor = "${task.execution.timeout.lockAtLeastFor}",
             lockAtMostFor = "${task.execution.timeout.lockAtMostFor}"
     )

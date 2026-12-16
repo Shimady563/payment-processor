@@ -2,7 +2,7 @@ package com.shimady.payment.processor.domain.task.execution;
 
 import com.shimady.payment.processor.config.SpringBootIntegrationTest;
 import com.shimady.payment.processor.domain.task.execution.config.properties.TaskExecutionProperties;
-import com.shimady.payment.processor.domain.task.execution.schedule.TimedOutExecutionHandlerScheduler;
+import com.shimady.payment.processor.domain.task.execution.scheduler.TimedOutExecutionHandlerScheduler;
 import com.shimady.payment.processor.domain.task.execution.service.TaskWorkload;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
 import com.shimady.payment.processor.domain.task.service.TaskManagementService;

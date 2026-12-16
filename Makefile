@@ -21,33 +21,28 @@ COMPOSE_ARGS := --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -p $(PROJECT)
 
 .DEFAULT_GOAL := run
 
-.PHONY: up down restart gradle-build boot-run run
+.PHONY: up down gradle-build boot-run run run-dev
 
-# Docker commands
 
-up: ## Start Docker containers
+up:
 	$(COMPOSE) $(COMPOSE_ARGS) up -d
 
-down: ## Stop and remove containers and networks
-	$(COMPOSE) $(COMPOSE_ARGS) down
+down:
+	$(COMPOSE) $(COMPOSE_ARGS) --profile "*" down
 
-restart: ## Restart all containers
-	$(COMPOSE) $(COMPOSE_ARGS) restart
 
-# Gradle commands
-
-gradle-build: ## Build Spring Boot application
+gradle-build:
 	$(GRADLE) clean build -x test
 
-boot-run: ## Run Spring Boot application
+boot-run:
 	$(GRADLE) bootRun
 
-# Combined commands
 
-run: ## Build application, start dependencies and run Spring Boot
+run:
+	$(MAKE) gradle-build
+	$(COMPOSE) $(COMPOSE_ARGS) --profile monitoring up -d
+
+run-dev:
 	$(MAKE) gradle-build
 	$(MAKE) up
 	$(MAKE) boot-run
-
-stop: ## Stop application
-	$(MAKE) down

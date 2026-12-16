@@ -23,7 +23,6 @@ task:
     workerPoolSize: ${TASK_EXECUTION_WORKER_POOL_SIZE:4}
     waitForShutdownMs: ${TASK_EXECUTION_WAIT_FOR_SHUTDOWN_MS:5000}
     timeout:
-      lockName: reschedule-timed-out-tasks-job
       scheduleDelayMs: ${TASK_EXECUTION_TIMEOUT_SCHEDULE_DELAY_MS:5000}
       lockAtLeastFor: ${TASK_EXECUTION_TIMEOUT_LOCK_AT_LEAST_FOR:PT1S}
       lockAtMostFor: ${TASK_EXECUTION_TIMEOUT_LOCK_AT_LEAST_FOR:PT4S}

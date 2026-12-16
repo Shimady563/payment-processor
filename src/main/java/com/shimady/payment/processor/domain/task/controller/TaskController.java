@@ -37,6 +37,11 @@ import static com.shimady.payment.processor.config.SwaggerConfig.JWT;
         content = @Content(schema = @Schema(implementation = AppError.class))
 )
 @ApiResponse(
+        responseCode = "403",
+        description = "Access denied",
+        content = @Content(schema = @Schema(implementation = AppError.class))
+)
+@ApiResponse(
         responseCode = "404",
         description = "Task not found",
         content = @Content(schema = @Schema(implementation = AppError.class))

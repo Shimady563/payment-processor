@@ -1,0 +1,5 @@
+---
+housekeeping:
+  jobCron: ${HOUSEKEEPING_JOB_CRON:0 0 0 * * Sat,Sun}
+  task:
+    keepDataDays: ${HOUSEKEEPING_TASK_KEEP_DATA_DAYS:365}
