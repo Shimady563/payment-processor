@@ -60,3 +60,6 @@ logging:
   level:
     com.shimady.payment.processor: debug
     com.shimady.kafka.common: debug
+
+housekeeping:
+  jobCron: 0 0 0 * * Sat,Sun
