@@ -1,2 +1,14 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+gradle.beforeProject { project ->
+    project.ext.reportsDir = project.layout.buildDirectory.dir('reports').get().asFile
+}
+
 rootProject.name = 'payment-processor'
 include 'lib-kafka-common'
+include 'load-test'

@@ -21,28 +21,30 @@ COMPOSE_ARGS := --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -p $(PROJECT)
 
 .DEFAULT_GOAL := run
 
-.PHONY: up down gradle-build boot-run run run-dev
+.PHONY: up build boot-run run run-dev load-test stop
 
 
 up:
 	$(COMPOSE) $(COMPOSE_ARGS) up -d
 
-down:
-	$(COMPOSE) $(COMPOSE_ARGS) --profile "*" down
-
-
-gradle-build:
-	$(GRADLE) clean build -x test
+build:
+	$(GRADLE) clean bootJar
 
 boot-run:
 	$(GRADLE) bootRun
 
-
 run:
-	$(MAKE) gradle-build
+	$(MAKE) build
 	$(COMPOSE) $(COMPOSE_ARGS) --profile monitoring up -d
 
 run-dev:
-	$(MAKE) gradle-build
+	$(MAKE) build
 	$(MAKE) up
 	$(MAKE) boot-run
+
+load-test:
+	$(MAKE) build
+	$(COMPOSE) --env-file $(ENV_FILE) -f environment/docker-compose.load.yaml  -p $(PROJECT) up -d --build
+
+stop:
+	$(COMPOSE) $(COMPOSE_ARGS) --profile "*" down

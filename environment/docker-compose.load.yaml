@@ -1,0 +1,167 @@
+services:
+  payment-processor:
+    build:
+      context: ../
+      dockerfile: Dockerfile
+    deploy:
+      mode: replicated
+      replicas: ${APP_REPLICAS}
+      resources:
+        limits:
+          cpus: ${APP_CPU_LIMIT}
+          memory: ${APP_MEMORY_LIMIT}
+        reservations:
+          cpus: ${APP_CPU_RESERVATION}
+          memory: ${APP_MEMORY_RESERVATION}
+    ports:
+      - "8083-8090:8080"
+    env_file:
+      - .env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    healthcheck:
+      test: [ 'CMD', 'wget', '--spider', '-q', 'http://localhost:8080/api/v1/actuator/health' ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      otel-lgtm:
+        condition: service_healthy
+
+  keycloak:
+    image: keycloak/keycloak:${KEYCLOAK_VERSION}
+    container_name: payment-keycloak
+    command: start-dev --import-realm
+    ports:
+      - "8081:8080"
+    environment:
+      KC_HEALTH_ENABLED: true
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak_user
+      KC_DB_PASSWORD: keycloak_user
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_BOOTSTRAP_ADMIN_USERNAME: keycloak_admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: keycloak_admin
+    healthcheck:
+      test: [ 'CMD-SHELL', '[ -f /tmp/HealthCheck.java ] || echo "public class HealthCheck { public static void main(String[] args) throws java.lang.Throwable { java.net.URI uri = java.net.URI.create(args[0]); System.exit(java.net.HttpURLConnection.HTTP_OK == ((java.net.HttpURLConnection)uri.toURL().openConnection()).getResponseCode() ? 0 : 1); } }" > /tmp/HealthCheck.java && java /tmp/HealthCheck.java http://localhost:9000/health/live' ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  kafka:
+    image: confluentinc/cp-kafka:${KAFKA_VERSION}
+    container_name: payment-kafka
+    entrypoint: [ "/bin/bash", "/scripts/start-kafka.sh" ]
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_KRAFT_MODE: "true"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      CLUSTER_ID: "Mk3OEYBSD34fcwNTJENDM2Qk"
+    healthcheck:
+      test: [ "CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./kafka/start-kafka.sh:/scripts/start-kafka.sh:ro
+      - ./kafka/topics.txt:/config/topics.txt:ro
+
+  postgres:
+    image: postgres:${POSTGRES_VERSION}
+    container_name: payment-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  kafka-ui:
+    container_name: payment-kafka-ui
+    image: provectuslabs/kafka-ui:${KAFKA_UI_VERSION}
+    ports:
+      - "8082:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  otel-lgtm:
+    container_name: otel-lgtm
+    image: grafana/otel-lgtm:${GRAFANA_LGTM_VERSION}
+    environment:
+      GF_PATHS_DATA: /data/grafana
+    ports:
+      - "3000:3000"
+      - "4317:4317"
+      - "4318:4318"
+      - "9090:9090"
+      - "4040:4040"
+      - "3200:3200"
+    volumes:
+      - lgtm-data:/data
+
+  load-test:
+    build:
+      context: ..
+      dockerfile: environment/load-test.Dockerfile
+    deploy:
+      resources:
+        limits:
+          cpus: ${LOAD_CPU_LIMIT}
+          memory: ${LOAD_MEMORY_LIMIT}
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_TOPIC: tasks-in
+      BASE_URL: http://payment-processor:8080/api/v1
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/payment/protocol/openid-connect/token
+      TEST_USERNAME: ${LOAD_TEST_USERNAME:-user}
+      TEST_PASSWORD: ${LOAD_TEST_PASSWORD:-user-password}
+      KAFKA_RATE: ${LOAD_KAFKA_RATE:-50}
+      REST_RATE: ${LOAD_REST_RATE:-10}
+      DURATION_SECONDS: ${LOAD_DURATION_SECONDS:-600}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      payment-processor:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  lgtm-data:

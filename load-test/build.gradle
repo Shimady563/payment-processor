@@ -1,0 +1,13 @@
+plugins {
+    id 'java'
+    id 'io.gatling.gradle' version '3.16.1'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    gatlingImplementation 'org.apache.kafka:kafka-clients:3.9.0'
+}
+
