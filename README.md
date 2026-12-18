@@ -26,23 +26,47 @@ That runs the default `run` target, which does three things:
 
 Other targets:
 
-| Command             | Effect                                                             |
-|---------------------|--------------------------------------------------------------------|
-| `make up`           | Start the infrastructure containers                                |
-| `make down`         | Stop and remove the containers and network                         |
-| `make gradle-build` | Build the project, tests skipped                                   |
-| `make boot-run`     | Run the application once the dependencies are already up           |
-| `make run-dev`      | Build, start infrastructure, and run the application in foreground |
+| Command         | Effect                                                             |
+|-----------------|--------------------------------------------------------------------|
+| `make up`       | Start the infrastructure containers                                |
+| `make build`    | Build the project                                                  |
+| `make boot-run` | Run the application once the dependencies are already up           |
+| `make run-dev`  | Build, start infrastructure, and run the application in foreground |
+| `make stop`     | Stop and remove the containers and network                         |
 
+Note: for run-dev change env for service connections from docker internal hosts to localhost.
 Once application is running, these endpoints are available:
 
 | Address                                        | Purpose                                                             |
 |------------------------------------------------|---------------------------------------------------------------------|
 | `http://localhost:8080/api/v1/swagger-ui.html` | OpenAPI (Swagger) UI                                                |
-| `http://localhost:8080/api/v1/actuator/health` | Health endpoint                                                     |
 | `http://localhost:8081`                        | Keycloak (admin console; login `keycloak_admin` / `keycloak_admin`) |
 | `http://localhost:8082`                        | Kafka UI (requires `kafka-ui` service from docker-compose)          |
 | `http://localhost:3000`                        | Grafana / OTel LGTM (requires `monitoring` profile)                 |
+
+## Calling the API
+
+Request a token with a password grant against the public client:
+
+```bash
+curl -s -X POST "http://localhost:8081/realms/payment/protocol/openid-connect/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=password" \
+  -d "client_id=payment-processor" \
+  -d "username=user" \
+  -d "password=user-password"
+```
+
+The `payment` realm ships with two seeded users:
+
+| Username | Password         | Client role | Permission                                            |
+|----------|------------------|-------------|-------------------------------------------------------|
+| `user`   | `user-password`  | `user`      | `READ_USER_INFO`, `READ_TASK_INFO`                    |
+| `admin`  | `admin-password` | `admin`     | `READ_USER_INFO`, `READ_TASK_INFO`, `RESCHEDULE_TASK` |
+
+Requests without a valid token get a `401`, and authenticated callers without `READ_USER_INFO`
+get a `403`; both use the same error body shape (`{"message": "...", "code": ...}`). In Swagger UI,
+send the bearer token through the **JWT** scheme.
 
 ## What the service does
 
@@ -242,26 +266,81 @@ The passwords in `.env` and in the Keycloak realm import are local development c
 | `HOUSEKEEPING_JOB_CRON`            | `0 0 0 * * Sat,Sun` | Cron expression for the housekeeping job |
 | `HOUSEKEEPING_TASK_KEEP_DATA_DAYS` | `365`               | Number of days of task data to retain    |
 
-## Calling the API
+### Load Testing
 
-Request a token with a password grant against the public client:
+Load testing was performed using Gatling. The tests generated concurrent Kafka task production and REST API queries,
+with a constant load of 100 messages per second (MPS) and 10 requests per second (RPS), respectively. Each test
+maintained this load for 10 minutes.
 
-```bash
-curl -s -X POST "http://localhost:8081/realms/payment/protocol/openid-connect/token" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=password" \
-  -d "client_id=payment-processor" \
-  -d "username=user" \
-  -d "password=user-password"
-```
+The task workload was randomly generated within a 300–500 ms interval to simulate waiting for external API calls.
 
-The `payment` realm ships with two seeded users:
+The testing environment was a local machine with 8 CPU cores and 32 GB of RAM. This hardware limitation should be taken
+into account, especially when evaluating scenarios with higher concurrency. Application replicas and resource limits
+were managed through Docker Compose. The application memory limit was set to 2 GB in all test scenarios.
 
-| Username | Password         | Client role | Permission                                            |
-|----------|------------------|-------------|-------------------------------------------------------|
-| `user`   | `user-password`  | `user`      | `READ_USER_INFO`, `READ_TASK_INFO`                    |
-| `admin`  | `admin-password` | `admin`     | `READ_USER_INFO`, `READ_TASK_INFO`, `RESCHEDULE_TASK` |
+**First scenario:**
 
-Requests without a valid token get a `401`, and authenticated callers without `READ_USER_INFO`
-get a `403`; both use the same error body shape (`{"message": "...", "code": ...}`). In Swagger UI,
-send the bearer token through the **JWT** scheme.
+- Application replicas: 3
+- CPU limit per replica: 3 cores
+- Thread pool executor size per replica: 4
+- Kafka consumer concurrency per replica: 3
+- Kafka topic partitions: 12
+
+The results showed that Kafka consumers were able to handle the incoming load of 100 MPS successfully, with the commit
+rate reaching 100 messages per second. However, task processing could not keep up with the incoming load, which was
+expected given the limited number of available workers (12 in total).
+
+Metrics showed an average task processing rate of approximately 15 tasks per second. CPU and resource utilization were
+also monitored. The REST API load was handled without noticeable problems or conflicts.
+
+**Second scenario:**
+
+- Application replicas: 4
+- CPU limit per replica: 4 cores
+- Thread pool executor size per replica: 10
+- Kafka consumer concurrency per replica: 4
+- Kafka topic partitions: 20
+
+Task execution throughput improved to approximately 35 tasks per second. However, the performance increase was not
+proportional to the increase in available resources.
+
+There are two main reasons for this:
+
+1. **Hardware limitations.** With 40 workers potentially executing tasks simultaneously, the local machine's hardware
+   may have become a bottleneck.
+2. **Optimistic locking contention.** A significant number of optimistic locking exceptions occurred during the test,
+   with multiple operations exhausting their retry attempts. This is not ideal, especially considering that 40 workers
+   is still a relatively modest level of concurrency for a high-load system.
+
+The second observation suggests that optimistic locking might not be the best strategy for this service under higher
+concurrency. A pessimistic locking approach using `SKIP LOCKED` could be worth considering when working with a larger
+number of workers.
+
+According to the collected metrics, CPU and memory utilization remained relatively low, with heap utilization around
+30%. Garbage collection pauses were also measured in milliseconds. This was expected given that the simulated workload
+primarily involved threads waiting for external operations rather than performing CPU-intensive work.
+
+After several iterations of both test scenarios, no failed or indefinitely stuck tasks were observed. This indicates
+that the application maintained data consistency under the tested conditions. During one of the test runs, the
+application services were also stopped for approximately one minute to verify timeout-based task recovery. Rescheduling
+of timed-out tasks worked as expected.
+
+### Conclusions and Limitations
+
+For tasks involving external API or database calls (I/O-bound operations), virtual threads could be considered to avoid
+occupying platform threads while waiting for external operations to complete. For CPU-intensive workloads, the
+traditional thread-per-task model remains relevant, as virtual threads are not expected to provide a performance
+improvement in this scenario.
+
+It is important to emphasize that these load tests are preliminary and should not be considered representative of
+production performance. Proper load testing should be performed in an environment that reflects the actual production
+infrastructure, resource allocation, and expected workload.
+
+There are also several limitations to the current tests:
+
+- Test duration was relatively short (10 minutes).
+- No stress testing or spike testing scenarios were performed.
+- The database was not pre-populated with production-like amounts of data.
+- JVM warm-up should be performed before collecting representative performance results.
+
+The load testing implementation is available in the `load-test` branch.

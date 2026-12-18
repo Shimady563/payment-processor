@@ -30,7 +30,7 @@ public class TaskExecutionServiceImpl implements TaskExecutionService {
 
         try {
             while (elapsed < duration) {
-                long step = Math.min(100L, duration - elapsed);
+                long step = Math.min(1000L, duration - elapsed);
                 taskWorkload.execute(step);
                 elapsed += step;
                 progress = Math.min(99, (int) ((double) elapsed / duration * 100));
