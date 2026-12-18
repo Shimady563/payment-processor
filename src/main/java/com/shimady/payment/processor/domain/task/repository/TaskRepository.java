@@ -58,6 +58,7 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
                 and t.attemptId = :attemptId
                 and t.status = :currentStatus
                 and t.progress <= :progress
+                and t.leaseUntil > :finishedAt
             """)
     int updateResult(
             @Param("id") Long id,
@@ -83,7 +84,7 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             delete from Task t
-            where t.finishedAt <= :dateTime
+            where t.finishedAt <= :dateTime or t.createdAt <= :dateTime
             """)
     int deleteFinishedBefore(@Param("id") ZonedDateTime dateTime);
 }

@@ -21,28 +21,25 @@ COMPOSE_ARGS := --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -p $(PROJECT)
 
 .DEFAULT_GOAL := run
 
-.PHONY: up down gradle-build boot-run run run-dev
+.PHONY: up build boot-run run run-dev stop
 
 
 up:
 	$(COMPOSE) $(COMPOSE_ARGS) up -d
 
-down:
-	$(COMPOSE) $(COMPOSE_ARGS) --profile "*" down
-
-
-gradle-build:
-	$(GRADLE) clean build -x test
+build:
+	$(GRADLE) clean bootJar
 
 boot-run:
-	$(GRADLE) bootRun
-
+	$(GRADLE) clean bootRun
 
 run:
-	$(MAKE) gradle-build
+	$(MAKE) build
 	$(COMPOSE) $(COMPOSE_ARGS) --profile monitoring up -d
 
 run-dev:
-	$(MAKE) gradle-build
 	$(MAKE) up
 	$(MAKE) boot-run
+
+stop:
+	$(COMPOSE) $(COMPOSE_ARGS) --profile "*" down

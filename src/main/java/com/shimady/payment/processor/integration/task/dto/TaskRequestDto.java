@@ -1,6 +1,7 @@
 package com.shimady.payment.processor.integration.task.dto;
 
 import com.shimady.kafka.common.consumer.InputMessage;
+import com.shimady.payment.processor.integration.common.validation.PositiveDuration;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,6 +21,7 @@ public record TaskRequestDto(
         String name,
 
         @NotNull(message = "Workload time cannot be null")
+        @PositiveDuration(message = "Workload time cannot be negative")
         @Schema(description = "Workload", example = "Duration of task processing")
         Duration workloadTime
 ) implements InputMessage {
