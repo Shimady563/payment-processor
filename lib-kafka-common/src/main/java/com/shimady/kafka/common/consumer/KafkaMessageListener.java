@@ -45,7 +45,7 @@ public class KafkaMessageListener<T extends InputMessage> implements Acknowledgi
 
     @Override
     public void onMessage(@NonNull ConsumerRecord<String, String> data, @Nullable Acknowledgment acknowledgment) {
-        log.debug("Processing message from [{}] topic and partition [{}].", data.topic(), data.partition());
+        log.debug("Processing message from topic: {} and partition: {}.", data.topic(), data.partition());
         transactionTemplate.executeWithoutResult(s -> consume(data.topic(), data));
         if (acknowledgment != null) {
             acknowledgment.acknowledge();
@@ -62,7 +62,7 @@ public class KafkaMessageListener<T extends InputMessage> implements Acknowledgi
 
         IdempotencyContext idempotencyContext = new IdempotencyContext(listenerName, topic, message.getMessageId());
         if (!idempotencyStrategy.markProcessed(idempotencyContext)) {
-            log.debug("Skipping duplicated record. Topic: [{}], Idempotency key: [{}]", topic, message.getMessageId());
+            log.debug("Skipping duplicated record. Topic: {}, Idempotency key: {}", topic, message.getMessageId());
             return;
         }
         validator.validate(message);

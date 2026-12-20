@@ -32,7 +32,7 @@ public class TaskManagementServiceImpl implements TaskManagementService {
     private final TaskExecutionProperties properties;
 
     public void createTask(CreateTaskRequest request) {
-        log.debug("Creating new task. MessageId: [{}]", request.messageId());
+        log.debug("Creating new task. MessageId: {}", request.messageId());
         Task task = new Task();
         task.setMessageId(request.messageId());
         task.setName(request.name());
@@ -55,7 +55,7 @@ public class TaskManagementServiceImpl implements TaskManagementService {
         ZonedDateTime now = ZonedDateTime.now(clock);
         Optional<Task> taskOpt = repository.findReadyForProcessing(now);
         taskOpt.ifPresent(task -> {
-            log.debug("Found task ready for processing. Task id: [{}]", task.getId());
+            log.debug("Found task ready for processing. Task id: {}", task.getId());
             task.setStartedAt(now);
             task.setAttempt(task.getAttempt() + 1);
             task.setStatus(TaskStatus.IN_PROGRESS);
@@ -74,7 +74,7 @@ public class TaskManagementServiceImpl implements TaskManagementService {
 
     @Override
     public boolean updateTaskProgress(Long id, UUID attemptId, int progress) {
-        log.debug("Updating task with id: [{}]. Attempt id: [{}], progress: [{}]", id, attemptId, progress);
+        log.debug("Updating task with id: {}. Attempt id: {}, progress: {}", id, attemptId, progress);
         ZonedDateTime now = ZonedDateTime.now(clock);
         return repository.updateProgress(
                 id,
@@ -88,7 +88,7 @@ public class TaskManagementServiceImpl implements TaskManagementService {
 
     @Override
     public boolean updateTaskResult(Long id, UUID attemptId, TaskStatus status, int progress, String result) {
-        log.debug("Updating task with id: [{}]. Attempt id: [{}], status: [{}], progress: [{}], result: [{}]",
+        log.debug("Updating task with id: {}. Attempt id: {}, status: {}, progress: {}, result: {}",
                 id, attemptId, status, progress, result);
         return repository.updateResult(
                 id,

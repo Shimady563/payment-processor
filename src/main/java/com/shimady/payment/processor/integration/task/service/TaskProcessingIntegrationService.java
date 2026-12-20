@@ -19,7 +19,7 @@ public class TaskProcessingIntegrationService implements MessageProcessingIntegr
     @Override
     @Timed("task.message.processing")
     public void process(TaskRequestDto task) {
-        log.info("Processing task message. MessageId: [{}], Name: [{}]", task.getMessageId(), task.name());
+        log.info("Processing task message. MessageId: {}, Name: {}", task.getMessageId(), task.name());
         taskService.createTask(mapper.map(task));
     }
 }

@@ -52,7 +52,7 @@ public class UserController {
             )
     })
     public UserDto getUserInfo(@Parameter(hidden = true) @AuthenticationPrincipal() UserPrincipal user) {
-        log.debug("Getting user info. Username [{}]", user.username());
+        log.debug("Getting user info. Username: {}", user.username());
         return userMapper.map(user);
     }
 }

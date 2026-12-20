@@ -35,7 +35,7 @@ boot-run:
 
 run:
 	$(MAKE) build
-	$(COMPOSE) $(COMPOSE_ARGS) --profile monitoring up -d
+	$(COMPOSE) $(COMPOSE_ARGS) --profile monitoring up -d --build
 
 run-dev:
 	$(MAKE) up

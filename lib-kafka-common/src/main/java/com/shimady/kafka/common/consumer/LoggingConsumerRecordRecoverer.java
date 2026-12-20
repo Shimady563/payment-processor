@@ -9,7 +9,7 @@ public class LoggingConsumerRecordRecoverer implements ConsumerRecordRecoverer {
 
     @Override
     public void accept(ConsumerRecord<?, ?> record, Exception e) {
-        log.error("Message processing ended with an error after max retry attempts. Topic: [{}]", record.topic(), e);
+        log.error("Message processing ended with an error after max retry attempts. Topic: {}", record.topic(), e);
         log.debug("Full message: {}", record);
     }
 }

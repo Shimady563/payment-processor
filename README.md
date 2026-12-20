@@ -57,6 +57,17 @@ curl -s -X POST "http://localhost:8081/realms/payment/protocol/openid-connect/to
   -d "password=user-password"
 ```
 
+On windows:
+
+```bash
+curl.exe -s -X POST "http://localhost:8081/realms/payment/protocol/openid-connect/token" `
+  -H "Content-Type: application/x-www-form-urlencoded" `
+  -d "grant_type=password" `
+  -d "client_id=payment-processor" `
+  -d "username=user" `
+  -d "password=user-password"
+```
+
 The `payment` realm ships with two seeded users:
 
 | Username | Password         | Client role | Permission                                            |
