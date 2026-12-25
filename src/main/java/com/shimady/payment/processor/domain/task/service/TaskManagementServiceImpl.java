@@ -40,7 +40,7 @@ public class TaskManagementServiceImpl implements TaskManagementService {
         task.setStatus(TaskStatus.NEW);
         task.setAttempt(0);
         task.setProgress(0);
-        task.setNextAttemptAt(ZonedDateTime.now(clock).plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
+        task.setNextAttemptAt(ZonedDateTime.now(clock));
         repository.save(task);
     }
 
@@ -60,7 +60,6 @@ public class TaskManagementServiceImpl implements TaskManagementService {
             task.setAttempt(task.getAttempt() + 1);
             task.setStatus(TaskStatus.IN_PROGRESS);
             task.setAttemptId(UUID.randomUUID());
-            task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
             task.setLeaseUntil(now.plusSeconds(properties.getLeaseForSec()));
             repository.saveAndFlush(task);
         });
@@ -68,7 +67,8 @@ public class TaskManagementServiceImpl implements TaskManagementService {
                 t.getAttemptId(),
                 t.getId(),
                 t.getMessageId(),
-                t.getWorkloadTime()
+                t.getWorkloadTime(),
+                t.getLeaseUntil()
         ));
     }
 
@@ -110,16 +110,17 @@ public class TaskManagementServiceImpl implements TaskManagementService {
             for (Task task : timedOut) {
                 if (task.getAttempt() >= properties.getMaxRetryAttempts()) {
                     task.setStatus(TaskStatus.FAILED);
+                    task.setFinishedAt(now);
                     task.setResultDescription("Maximum amount of retries exceeded");
                 } else {
                     task.setStatus(TaskStatus.NEW);
                     task.setNextAttemptAt(now.plus(properties.getAttemptDelayMs(), ChronoUnit.MILLIS));
                     task.setProgress(0);
                     task.setStartedAt(null);
+                    task.setFinishedAt(null);
                 }
                 task.setAttemptId(null);
                 task.setLeaseUntil(null);
-                task.setFinishedAt(null);
             }
         }
     }

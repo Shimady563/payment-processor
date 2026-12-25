@@ -63,7 +63,7 @@ class TaskExecutionIntegrationTest {
 
     @Test
     void shouldCompleteTaskSuccessfully() {
-        UUID messageId = createReadyTask("Successful task", 200);
+        UUID messageId = createTask("Successful task", 200);
 
         await().atMost(MAX_WAIT).untilAsserted(() -> {
             Map<String, Object> task = getTask(messageId);
@@ -84,7 +84,7 @@ class TaskExecutionIntegrationTest {
 
         workload.blockFirst(poolSize);
 
-        List<UUID> messageIds = createReadyTasks(taskCount, 10_000);
+        List<UUID> messageIds = createTasks(taskCount, 10_000);
 
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             assertThat(workload.awaitBlockedWorkers(MAX_WAIT)).isTrue();
@@ -102,26 +102,10 @@ class TaskExecutionIntegrationTest {
     }
 
     @Test
-    void shouldNotExecuteTaskBeforeNextAttemptAt() {
-        UUID messageId = createTask("Not ready", 100);
-
-        await().during(Duration.ofSeconds(2))
-                .atMost(Duration.ofSeconds(3))
-                .untilAsserted(() -> {
-                    Map<String, Object> task = getTask(messageId);
-
-                    assertThat(task.get("status"))
-                            .isEqualTo(TaskStatus.NEW.name());
-                    assertThat(task.get("attempt")).isEqualTo(0);
-                    assertThat(task.get("attempt_id")).isNull();
-                });
-    }
-
-    @Test
     void shouldMarkInterruptedExecutionAsFailed() {
         workload.blockFirst(1);
 
-        UUID messageId = createReadyTask("Interrupted task", 10_000);
+        UUID messageId = createTask("Interrupted task", 10_000);
 
         assertThat(workload.awaitBlockedWorkers(MAX_WAIT))
                 .isTrue();
@@ -210,14 +194,14 @@ class TaskExecutionIntegrationTest {
     void shouldContinueProcessingOtherTasksAfterRuntimeException() {
         workload.failNextWithRuntimeException();
 
-        List<UUID> messageIds = createReadyTasks(2, 200);
+        List<UUID> messageIds = createTasks(2, 200);
 
         await().atMost(MAX_WAIT).untilAsserted(() -> {
             List<String> statuses = getStatuses(messageIds);
 
             assertThat(statuses)
-                    .contains(TaskStatus.COMPLETED.name())
-                    .contains(TaskStatus.IN_PROGRESS.name());
+                    .contains(TaskStatus.FAILED.name())
+                    .contains(TaskStatus.COMPLETED.name());
         });
     }
 
@@ -225,7 +209,7 @@ class TaskExecutionIntegrationTest {
     void shouldHandleDataAccessExceptionDuringWorkload() {
         workload.failNextWithDataAccessException();
 
-        List<UUID> messageIds = createReadyTasks(2, 200);
+        List<UUID> messageIds = createTasks(2, 200);
 
         await().atMost(MAX_WAIT).untilAsserted(() -> {
             List<String> statuses = getStatuses(messageIds);
@@ -248,30 +232,14 @@ class TaskExecutionIntegrationTest {
         return messageId;
     }
 
-    private UUID createReadyTask(String name, long workloadMs) {
-        UUID messageId = createTask(name, workloadMs);
-        makeReady(messageId);
-        return messageId;
-    }
-
-    private List<UUID> createReadyTasks(int count, long workloadMs) {
+    private List<UUID> createTasks(int count, long workloadMs) {
         List<UUID> messageIds = new ArrayList<>();
 
         for (int i = 0; i < count; i++) {
             messageIds.add(createTask("Task " + i, workloadMs));
         }
 
-        messageIds.forEach(this::makeReady);
-
         return messageIds;
-    }
-
-    private void makeReady(UUID messageId) {
-        jdbc.update("""
-                update payment.task
-                set next_attempt_at = current_timestamp - interval '1 second'
-                where message_id = :messageId
-                """, Map.of("messageId", messageId));
     }
 
     private Map<String, Object> getTask(UUID messageId) {

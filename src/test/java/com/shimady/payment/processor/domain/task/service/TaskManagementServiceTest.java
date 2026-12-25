@@ -79,7 +79,7 @@ class TaskManagementServiceTest {
         assertEquals(TaskStatus.NEW, savedTask.getStatus());
         assertEquals(0, savedTask.getAttempt());
         assertEquals(0, savedTask.getProgress());
-        assertEquals(NOW.plus(ATTEMPT_DELAY_MS, ChronoUnit.MILLIS), savedTask.getNextAttemptAt());
+        assertEquals(NOW, savedTask.getNextAttemptAt());
     }
 
     @Test
@@ -104,7 +104,7 @@ class TaskManagementServiceTest {
         assertEquals(TaskStatus.IN_PROGRESS, task.getStatus());
         assertEquals(2, task.getAttempt());
         assertEquals(NOW, task.getStartedAt());
-        assertEquals(NOW.plus(ATTEMPT_DELAY_MS, ChronoUnit.MILLIS), task.getNextAttemptAt());
+        assertEquals(NOW, task.getNextAttemptAt());
         assertEquals(NOW.plusSeconds(LEASE_FOR_SEC), task.getLeaseUntil());
         assertNotNull(task.getAttemptId());
 
@@ -269,7 +269,7 @@ class TaskManagementServiceTest {
         assertEquals("Maximum amount of retries exceeded", task.getResultDescription());
         assertNull(task.getAttemptId());
         assertNull(task.getLeaseUntil());
-        assertNull(task.getFinishedAt());
+        assertEquals(NOW, task.getFinishedAt());
     }
 
     @Test
