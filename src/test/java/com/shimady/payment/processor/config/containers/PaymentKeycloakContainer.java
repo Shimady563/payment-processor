@@ -7,7 +7,7 @@ import java.time.Duration;
 
 public class PaymentKeycloakContainer extends KeycloakContainer {
     public static final String REALM_NAME = "test";
-    private static final String IMAGE = "quay.io/keycloak/keycloak:26.8";
+    private static final String IMAGE = "keycloak/keycloak:26.8";
     private static final PaymentKeycloakContainer CONTAINER = new PaymentKeycloakContainer();
 
     private PaymentKeycloakContainer() {
