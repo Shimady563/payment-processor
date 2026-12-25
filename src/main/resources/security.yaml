@@ -6,6 +6,7 @@ spring:
         jwt:
           issuer-uri: ${SECURITY_KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/payment}
           jwk-set-uri: ${SECURITY_KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/payment/protocol/openid-connect/certs}
+          audiences: ${SECURITY_KEYCLOAK_AUDIENCES:payment-processor}
 
 security:
   whitelist: ${SECURITY_WHITELIST:/swagger-ui.html, /swagger-ui/**, /v3/api-docs/**, /actuator, /actuator/**}

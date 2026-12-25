@@ -1,7 +1,7 @@
 package com.shimady.payment.processor.security.converter;
 
-import com.shimady.payment.processor.security.config.properties.JwtAuthConverterProperties;
 import com.shimady.payment.processor.security.authentication.UserAuthenticationToken;
+import com.shimady.payment.processor.security.config.properties.JwtAuthConverterProperties;
 import com.shimady.payment.processor.security.permission.UserPermissions;
 import com.shimady.payment.processor.security.permission.UserPermissionsProvider;
 import com.shimady.payment.processor.security.principal.KeycloakUserPrincipal;
@@ -58,15 +58,26 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
     }
 
     private Stream<String> extractResourceRoles(@NonNull Jwt source) {
-        Map<String, Object> resourceAccess = source.getClaim("resource_access");
-        Map<String, Object> resource;
-        Collection<String> resourceRoles;
-        if (resourceAccess == null
-                || (resource = (Map<String, Object>) resourceAccess.get(properties.getResourceId())) == null
-                || (resourceRoles = (Collection<String>) resource.get("roles")) == null) {
+        Map<String, Object> resourceAccessClaim = source.getClaim("resource_access");
+
+        if (!(resourceAccessClaim instanceof Map<?, ?> resourceAccess)) {
             return Stream.empty();
         }
-        return resourceRoles.stream()
-                .filter(java.util.Objects::nonNull);
+
+        Object resourceClaim = resourceAccess.get(properties.getResourceId());
+
+        if (!(resourceClaim instanceof Map<?, ?> resource)) {
+            return Stream.empty();
+        }
+
+        Object rolesClaim = resource.get("roles");
+
+        if (!(rolesClaim instanceof Collection<?> roles)) {
+            return Stream.empty();
+        }
+
+        return roles.stream()
+                .filter(String.class::isInstance)
+                .map(String.class::cast);
     }
 }

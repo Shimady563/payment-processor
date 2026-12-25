@@ -55,6 +55,22 @@ class JwtAuthConverterTest {
         assertThat(authentication.getName()).isEqualTo("ada");
     }
 
+    @Test
+    void ignoresMalformedResourceRolesClaim() {
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .subject("keycloak-user-id")
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .claim("resource_access", Map.of("payment-processor", Map.of("roles", "user")))
+                .build();
+
+        Authentication authentication = converter.convert(jwt);
+
+        assertThat(authentication.getAuthorities()).isEmpty();
+        assertThat(((UserPrincipal) authentication.getPrincipal()).permissions()).isEmpty();
+    }
+
     private static JwtAuthConverter converter() {
         JwtAuthConverterProperties properties = properties();
         return new JwtAuthConverter(properties, new UserPermissionsProvider(properties));

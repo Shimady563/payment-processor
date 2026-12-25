@@ -31,6 +31,33 @@
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost*"
+      ],
+      "protocolMappers": [
+        {
+          "name": "test-client-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "test-client",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "lightweight.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "wrong-audience-client",
+      "name": "Client without the API audience",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost*"
       ]
     }
   ],
@@ -77,6 +104,21 @@
         {
           "type": "password",
           "value": "test-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "wrong-audience-user",
+      "enabled": true,
+      "email": "wrong-audience@example.com",
+      "emailVerified": true,
+      "firstName": "Wrong",
+      "lastName": "Audience",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "wrong-audience-password",
           "temporary": false
         }
       ]
