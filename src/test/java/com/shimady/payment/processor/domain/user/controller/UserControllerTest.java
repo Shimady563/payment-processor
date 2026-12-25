@@ -55,6 +55,19 @@ class UserControllerTest {
                 .isUnauthorized();
     }
 
+    @Test
+    void shouldReturn401WhenTokenHasDifferentAudience() {
+        String token = getAccessToken(
+                "wrong-audience-client", "wrong-audience-user", "wrong-audience-password");
+
+        restTestClient.get()
+                .uri(GET_USER_INFO_URI)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .exchange()
+                .expectStatus()
+                .isUnauthorized();
+    }
+
     private static Stream<Arguments> getUsers() {
         return Stream.of(
                 Arguments.arguments("test-admin", "test-admin-password", "READ_USER_INFO"),

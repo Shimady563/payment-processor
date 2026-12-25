@@ -162,6 +162,8 @@ and/or pods. Finally, `messageId` should be added as a tracing attribute to corr
 processing, and task retrieval. Custom Grafana dashboards should also be introduced, particularly to provide better
 visibility into business-related task metrics.
 
+Another limitation is the lack of SSL/TLS configuration for PostgreSQL, Kafka, and Keycloak. These security configurations are essential for a production environment and should be implemented before deployment.
+
 ## Configuration
 
 Runtime configuration properties can be set in `environment/.env`; the Makefile loads that file

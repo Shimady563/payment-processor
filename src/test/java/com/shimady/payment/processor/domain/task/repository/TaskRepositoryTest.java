@@ -407,6 +407,28 @@ class TaskRepositoryTest {
         assertTrue(repository.findTimedOut(NOW, BATCH_SIZE).isEmpty());
     }
 
+    @Test
+    void shouldDeleteOnlyFinishedTasksOlderThanRetentionDate() {
+        Task oldNewTask = saveTask(TaskStatus.NEW, NOW.minusDays(400), 0, null, null);
+        Task oldInProgressTask = saveTask(
+                TaskStatus.IN_PROGRESS, NOW.minusDays(400), 50, NOW.plusSeconds(30), UUID.randomUUID());
+        Task oldCompletedTask = saveTask(TaskStatus.COMPLETED, NOW, 100, null, null);
+        oldCompletedTask.setFinishedAt(NOW.minusDays(400));
+        repository.saveAndFlush(oldCompletedTask);
+
+        Task recentCompletedTask = saveTask(TaskStatus.COMPLETED, NOW, 100, null, null);
+        recentCompletedTask.setFinishedAt(NOW.minusDays(1));
+        repository.saveAndFlush(recentCompletedTask);
+
+        assertEquals(1, repository.deleteFinishedBefore(NOW.minusDays(365)));
+
+        entityManager.clear();
+        assertTrue(repository.existsById(oldNewTask.getId()));
+        assertTrue(repository.existsById(oldInProgressTask.getId()));
+        assertTrue(repository.existsById(recentCompletedTask.getId()));
+        assertTrue(repository.findById(oldCompletedTask.getId()).isEmpty());
+    }
+
     private Task saveTask(
             TaskStatus status,
             ZonedDateTime nextAttemptAt,

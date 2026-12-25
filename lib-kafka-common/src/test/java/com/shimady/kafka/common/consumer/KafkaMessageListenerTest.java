@@ -3,6 +3,7 @@ package com.shimady.kafka.common.consumer;
 
 import com.shimady.kafka.common.idempotency.IdempotencyContext;
 import com.shimady.kafka.common.idempotency.IdempotencyStrategy;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
@@ -154,6 +155,19 @@ class KafkaMessageListenerTest {
 
         assertThatThrownBy(() -> listener.onMessage(record, (Acknowledgment) null))
                 .isInstanceOf(DifferentMessageIdException.class);
+
+        verifyNoInteractions(idempotencyStrategy);
+        verifyNoInteractions(messageProcessingService);
+    }
+
+    @Test
+    void shouldValidateMessageBeforeComparingMessageIds() {
+        ConsumerRecord<String, String> record = new ConsumerRecord<>(
+                TOPIC, 0, 0L, MESSAGE_ID, "{\"name\": \"Test\"}"
+        );
+
+        assertThatThrownBy(() -> listener.onMessage(record, (Acknowledgment) null))
+                .isInstanceOf(ConstraintViolationException.class);
 
         verifyNoInteractions(idempotencyStrategy);
         verifyNoInteractions(messageProcessingService);
