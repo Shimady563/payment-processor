@@ -9,7 +9,7 @@ spring:
           audiences: ${SECURITY_KEYCLOAK_AUDIENCES:payment-processor}
 
 security:
-  whitelist: ${SECURITY_WHITELIST:/swagger-ui.html, /swagger-ui/**, /v3/api-docs/**, /actuator, /actuator/**}
+  whitelist: ${SECURITY_WHITELIST:/swagger-ui.html, /swagger-ui/**, /v3/api-docs/**, /actuator/health, /actuator/health/liveness, /actuator/health/readiness}
   allowed-origins: ${SECURITY_ALLOWED_ORIGINS:http://localhost:8080}
   jwt:
     auth:
