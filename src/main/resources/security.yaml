@@ -4,11 +4,12 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${SECURITY_KEYCLOAK_URL:http://localhost:8081/realms/payment}
-          jwk-set-uri: ${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/certs
+          issuer-uri: ${SECURITY_KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/payment}
+          jwk-set-uri: ${SECURITY_KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/payment/protocol/openid-connect/certs}
+          audiences: ${SECURITY_KEYCLOAK_AUDIENCES:payment-processor}
 
 security:
-  whitelist: ${SECURITY_WHITELIST:/swagger-ui.html, /swagger-ui/**, /v3/api-docs/**, /actuator, /actuator/**}
+  whitelist: ${SECURITY_WHITELIST:/swagger-ui.html, /swagger-ui/**, /v3/api-docs/**, /actuator/health, /actuator/health/liveness, /actuator/health/readiness}
   allowed-origins: ${SECURITY_ALLOWED_ORIGINS:http://localhost:8080}
   jwt:
     auth:

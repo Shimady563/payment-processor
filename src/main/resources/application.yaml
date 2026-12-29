@@ -5,6 +5,8 @@ spring:
     name: payment-processor
   profiles:
     include: ${PROFILES_INCLUDE:local}
+  lifecycle:
+    timeoutPerShutdownPhase: 30s
   config:
     import: >
       persistance.yaml,

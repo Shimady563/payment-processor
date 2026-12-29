@@ -1,7 +1,11 @@
 package com.shimady.payment.processor.integration.task;
 
+import com.shimady.kafka.common.idempotency.IdempotencyContext;
+import com.shimady.kafka.common.idempotency.JdbcIdempotencyStrategy;
 import com.shimady.payment.processor.config.SpringBootIntegrationTest;
 import com.shimady.payment.processor.domain.task.model.TaskStatus;
+import com.shimady.payment.processor.domain.task.service.TaskManagementService;
+import com.shimady.payment.processor.integration.task.model.CreateTaskRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -9,7 +13,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.sql.DataSource;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootIntegrationTest
 class TaskRequestIntegrationTest {
@@ -30,6 +37,15 @@ class TaskRequestIntegrationTest {
 
     @Autowired
     private NamedParameterJdbcTemplate jdbc;
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private TaskManagementService taskService;
 
     @Value("${task.kafka.consumer.topic}")
     private String topic;
@@ -99,6 +115,32 @@ class TaskRequestIntegrationTest {
                     assertThat(countIdempotencyRows(messageId))
                             .isEqualTo(1);
                 });
+    }
+
+    @Test
+    void shouldRollBackIdempotencyMarkWhenTaskCreationFails() {
+        UUID messageId = UUID.randomUUID();
+        IdempotencyContext context = new IdempotencyContext("rollback-test", topic, messageId.toString());
+        JdbcIdempotencyStrategy idempotency = new JdbcIdempotencyStrategy(dataSource, "payment");
+
+        assertThrows(IllegalStateException.class, () ->
+                transactionTemplate.executeWithoutResult(status -> {
+                    assertThat(idempotency.markProcessed(context)).isTrue();
+                    taskService.createTask(new CreateTaskRequest(messageId, "Will be rolled back", Duration.ofSeconds(1)));
+                    throw new IllegalStateException("Simulated task persistence failure");
+                })
+        );
+
+        assertThat(getTasksByMessageId(messageId)).isEmpty();
+        assertThat(countIdempotencyRows(messageId)).isZero();
+
+        transactionTemplate.executeWithoutResult(status -> {
+            assertThat(idempotency.markProcessed(context)).isTrue();
+            taskService.createTask(new CreateTaskRequest(messageId, "Persisted after retry", Duration.ofSeconds(1)));
+        });
+
+        assertThat(getTasksByMessageId(messageId)).hasSize(1);
+        assertThat(countIdempotencyRows(messageId)).isEqualTo(1);
     }
 
     private void sendMessageBlocking(

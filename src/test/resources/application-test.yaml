@@ -8,6 +8,11 @@ spring:
     enabled: true
     default-schema: payment
     contexts: global, test
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          audiences: test-client
 
 security:
   jwt:

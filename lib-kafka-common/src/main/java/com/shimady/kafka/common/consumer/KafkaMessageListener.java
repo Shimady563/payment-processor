@@ -54,6 +54,7 @@ public class KafkaMessageListener<T extends InputMessage> implements Acknowledgi
 
     private void consume(String topic, ConsumerRecord<String, String> record) {
         T message = serialization.deserialize(record.value(), targetClass);
+        validator.validate(message);
 
         if (!StringUtils.hasText(record.key()) || !message.getMessageId().equals(record.key())) {
             throw new DifferentMessageIdException("Id from record key: %s, and record: %s, are different"
@@ -65,7 +66,7 @@ public class KafkaMessageListener<T extends InputMessage> implements Acknowledgi
             log.debug("Skipping duplicated record. Topic: {}, Idempotency key: {}", topic, message.getMessageId());
             return;
         }
-        validator.validate(message);
+
         messageProcessingService.process(message);
     }
 
